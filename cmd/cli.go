@@ -66,12 +66,13 @@ var listCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		analytics.TrackAppLaunched("cli")
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(w, "ID\tCATEGORY\tNAME\tSTATUS")
+		platform, _ := tweaks.CurrentPlatform()
+		fmt.Fprintln(w, "ID\tCATEGORY\tNAME\tSTATUS\tMACOS")
 		fmt.Fprintln(w, "--\t--------\t----\t------")
 		for _, t := range tweaks.Registry {
 			probe := t.Probe()
 			status := string(probe.State)
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", t.ID(), t.Category(), t.Name(), status)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", t.ID(), t.Category(), t.Name(), status, tweaks.CompatibilityLabel(t, platform))
 		}
 		w.Flush()
 	},
@@ -128,6 +129,9 @@ var statusCmd = &cobra.Command{
 			fmt.Printf("Tweak '%s' not found.\n", id)
 			os.Exit(1)
 		}
+		platform, _ := tweaks.CurrentPlatform()
+		fmt.Println(tweaks.CompatibilityLabel(t, platform))
+		fmt.Println(tweaks.MetadataFor(t).Notes)
 		probe := t.Probe()
 		if probe.State != tweaks.ProbeApplied && probe.State != tweaks.ProbeOff {
 			fmt.Printf("Status: %s\n", probe.State)

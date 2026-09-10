@@ -120,6 +120,34 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const checkbox = card.querySelector(`#chk-${t.id}`);
             const lbl = card.querySelector('.status-lbl');
+            const compatible = document.createElement('p');
+            compatible.className = 'tweak-compatibility';
+            compatible.textContent = t.compatibility || 'macOS compatibility unverified';
+            card.querySelector('.tweak-desc').after(compatible);
+            const details = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = 'macOS compatibility details';
+            details.appendChild(summary);
+            const metadata = t.metadata || {};
+            const explanation = document.createElement('p');
+            explanation.textContent = `${metadata.notes || ''} Activation: ${metadata.restart || 'Unknown'}. Reviewed: ${metadata.reviewedOn || 'Not reviewed'}.`;
+            details.appendChild(explanation);
+            for (const evidence of metadata.versions || []) {
+                const row = document.createElement('p');
+                row.textContent = `macOS ${evidence.major}: ${evidence.status} — ${evidence.note}`;
+                details.appendChild(row);
+            }
+            compatible.after(details);
+            const known = t.state === 'applied' || t.state === 'off';
+            checkbox.disabled = !known;
+            if (!known) {
+                lbl.textContent = t.state || 'Unknown';
+                const problem = document.createElement('p');
+                problem.textContent = t.error || 'Current state could not be determined.';
+                problem.className = 'tweak-probe-error';
+                details.appendChild(problem);
+            }
+
             
             checkbox.addEventListener('change', async (e) => {
                 const action = e.target.checked ? 'apply' : 'revert';

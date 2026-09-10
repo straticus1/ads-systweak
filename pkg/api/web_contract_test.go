@@ -39,3 +39,16 @@ func TestDangerZoneWebContract(t *testing.T) {
 		}
 	}
 }
+
+func TestWebCompatibilityContract(t *testing.T) {
+	data, err := webFS.ReadFile("web/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(data)
+	for _, part := range []string{"t.compatibility", "metadata.versions", "checkbox.disabled = !known", "problem.textContent = t.error"} {
+		if !strings.Contains(script, part) {
+			t.Errorf("missing compatibility UI: %s", part)
+		}
+	}
+}

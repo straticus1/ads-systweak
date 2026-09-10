@@ -480,12 +480,17 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 
 		statusLabel := canvas.NewText("… Checking", color.NRGBA{R: 128, G: 128, B: 128, A: 255})
 		statusLabel.TextSize = 11
+		probeErrorLabel := widget.NewLabel("")
+		probeErrorLabel.Wrapping = fyne.TextWrapWord
 		go func() {
 			probe := tw.Probe()
 			fyne.Do(func() {
 				known := probe.State == tweaks.ProbeApplied || probe.State == tweaks.ProbeOff
 				if !known {
 					statusLabel.Text = "! " + string(probe.State)
+					if probe.Err != nil {
+						probeErrorLabel.SetText(probe.Err.Error())
+					}
 					statusLabel.Color = color.NRGBA{R: 180, G: 40, B: 40, A: 255}
 					statusLabel.Refresh()
 					return
@@ -521,6 +526,21 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 			statusLabel,
 		)
 
+		platform, platformErr := tweaks.CurrentPlatform()
+		compatibility := tweaks.CompatibilityLabel(tw, platform)
+		if platformErr != nil {
+			compatibility = "Unsupported: " + platformErr.Error()
+		}
+		compatibilityLabel := widget.NewLabel(compatibility)
+		compatibilityLabel.Wrapping = fyne.TextWrapWord
+		metadata := tweaks.MetadataFor(tw)
+		evidence := ""
+		for _, version := range metadata.Versions {
+			evidence += fmt.Sprintf("\nmacOS %d: %s", version.Major, version.Status)
+		}
+		details := widget.NewLabel(metadata.Notes + evidence + "\nActivation: " + metadata.Restart + "\nReviewed: " + metadata.ReviewedOn + "\nSources: " + strings.Join(metadata.Sources, "\n"))
+		details.Wrapping = fyne.TextWrapWord
+		compatibilityDetails := widget.NewAccordion(widget.NewAccordionItem("macOS compatibility details", details))
 		desc := widget.NewLabel(tw.Description())
 		desc.Wrapping = fyne.TextWrapWord
 		desc.TextStyle = fyne.TextStyle{Italic: true}
@@ -528,6 +548,9 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 		row := container.NewVBox(
 			headerRow,
 			container.NewPadded(desc),
+			compatibilityLabel,
+			compatibilityDetails,
+			probeErrorLabel,
 		)
 		items = append(items, row, widget.NewSeparator())
 	}

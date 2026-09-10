@@ -8,14 +8,16 @@ import (
 )
 
 type TweakInfo struct {
-	ID          string               `json:"id"`
-	Name        string               `json:"name"`
-	Description string               `json:"description"`
-	Category    tweaks.TweakCategory `json:"category"`
-	RiskLevel   tweaks.RiskLevel     `json:"riskLevel"`
-	Applied     bool                 `json:"applied"`
-	State       tweaks.ProbeState    `json:"state"`
-	Error       string               `json:"error,omitempty"`
+	ID            string               `json:"id"`
+	Name          string               `json:"name"`
+	Description   string               `json:"description"`
+	Category      tweaks.TweakCategory `json:"category"`
+	RiskLevel     tweaks.RiskLevel     `json:"riskLevel"`
+	Metadata      tweaks.Metadata      `json:"metadata"`
+	Compatibility string               `json:"compatibility"`
+	Applied       bool                 `json:"applied"`
+	State         tweaks.ProbeState    `json:"state"`
+	Error         string               `json:"error,omitempty"`
 }
 
 func handleGetTweaks(w http.ResponseWriter, r *http.Request) {
@@ -27,22 +29,29 @@ func handleGetDangerousTweaks(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeTweakList(w http.ResponseWriter, registry []tweaks.Tweak) {
-	var list []TweakInfo
+	list := make([]TweakInfo, 0, len(registry))
+	platform, platformErr := tweaks.CurrentPlatform()
 	for _, tw := range registry {
 		probe := tw.Probe()
 		errorText := ""
 		if probe.Err != nil {
 			errorText = probe.Err.Error()
 		}
+		compatibility := tweaks.CompatibilityLabel(tw, platform)
+		if platformErr != nil {
+			compatibility = "Unsupported: " + platformErr.Error()
+		}
 		list = append(list, TweakInfo{
-			ID:          tw.ID(),
-			Name:        tw.Name(),
-			Description: tw.Description(),
-			Category:    tw.Category(),
-			RiskLevel:   tw.RiskLevel(),
-			Applied:     probe.Applied,
-			State:       probe.State,
-			Error:       errorText,
+			Metadata:      tweaks.MetadataFor(tw),
+			Compatibility: compatibility,
+			ID:            tw.ID(),
+			Name:          tw.Name(),
+			Description:   tw.Description(),
+			Category:      tw.Category(),
+			RiskLevel:     tw.RiskLevel(),
+			Applied:       probe.Applied,
+			State:         probe.State,
+			Error:         errorText,
 		})
 	}
 
