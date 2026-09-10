@@ -16,23 +16,13 @@ func init() {
 	Register(NewDefaultsTweak("save-to-disk", "Save to Disk (Not iCloud) Default", "Defaults saving new documents to local disk instead of iCloud.", CategorySystem, RiskLow, "NSGlobalDomain", "NSDocumentSaveNewDocumentsToCloud", "bool", false, ""))
 	Register(NewDefaultsTweak("no-ext-warning", "Disable Extension Change Warning", "Disables the warning dialog when changing a file extension.", CategorySystem, RiskLow, "com.apple.finder", "FXEnableExtensionChangeWarning", "bool", false, "Finder"))
 	Register(NewDefaultsTweak("finder-list-view", "Finder: Default to List View", "Sets the default view style for all Finder folders to List View.", CategorySystem, RiskLow, "com.apple.finder", "FXPreferredViewStyle", "string", "Nlsv", "Finder"))
-	Register(NewCommandTweak("show-library", "Show ~/Library Folder", "Makes the user Library folder visible in Finder.", CategorySystem, RiskLow, `ls -ldO ~/Library | grep -q 'nohidden' && echo "true" || echo "false"`, `chflags nohidden ~/Library`, `chflags hidden ~/Library`, false))
+	Register(newLibraryVisibilityTweak())
 	Register(NewDefaultsTweak("trash-no-warning", "Disable Empty Trash Warning", "Skips the 'Are you sure?' dialog when emptying the trash.", CategorySystem, RiskLow, "com.apple.finder", "WarnOnEmptyTrash", "bool", false, "Finder"))
 	Register(NewDefaultsTweak("finder-quit", "Enable Finder Quit Menu", "Adds 'Quit' to Finder's menu so you can close all windows.", CategorySystem, RiskLow, "com.apple.finder", "QuitMenuItem", "bool", true, "Finder"))
 	Register(NewDefaultsTweak("finder-default-path", "Finder: Open Home on New Window", "Sets new Finder windows to open to your home directory instead of Recents.", CategorySystem, RiskLow, "com.apple.finder", "NewWindowTarget", "string", "PfHm", "Finder"))
 
 	// Input & Trackpad
-	Register(NewCommandTweak(
-		"trackpad-tap-click",
-		"Trackpad: Enable Tap to Click",
-		"Enables single-finger tap to click for both internal and external Trackpads.",
-		CategorySystem,
-		RiskLow,
-		`defaults read com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking 2>/dev/null | grep -q '1' && echo "true" || echo "false"`,
-		`defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true && defaults write com.apple.AppleMultitouchTrackpad Clicking -bool true && defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1 && defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1`,
-		`defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool false && defaults write com.apple.AppleMultitouchTrackpad Clicking -bool false && defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 0 && defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 0`,
-		false,
-	))
+	Register(newTrackpadGroup("trackpad-tap-click", "Trackpad: Enable Tap to Click", "Clicking", true))
 
 	// Keyboard & Input
 	Register(NewDefaultsTweak("disable-press-and-hold", "Disable Press-and-Hold", "Disables press-and-hold for special characters, favoring key repeat.", CategoryOther, RiskLow, "NSGlobalDomain", "ApplePressAndHoldEnabled", "bool", false, ""))
@@ -45,17 +35,7 @@ func init() {
 	Register(NewDefaultsTweak("disable-period-substitution", "Disable Period Substitution", "Disables double-space to period conversion.", CategoryOther, RiskLow, "NSGlobalDomain", "NSAutomaticPeriodSubstitutionEnabled", "bool", false, ""))
 
 	// Three-finger drag (requires special handling)
-	Register(NewCommandTweak(
-		"three-finger-drag",
-		"Trackpad: Enable Three-Finger Drag",
-		"Enables dragging windows/items with three fingers on the trackpad.",
-		CategorySystem,
-		RiskLow,
-		`defaults read com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag 2>/dev/null | grep -q '1' && echo "true" || echo "false"`,
-		`defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool true && defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool true && defaults -currentHost write NSGlobalDomain com.apple.trackpad.threeFingerSwipeGesture -int 1`,
-		`defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool false && defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool false && defaults -currentHost delete NSGlobalDomain com.apple.trackpad.threeFingerSwipeGesture`,
-		false,
-	))
+	Register(newTrackpadGroup("three-finger-drag", "Trackpad: Enable Three-Finger Drag", "TrackpadThreeFingerDrag", false))
 
 	// Dock & UI
 	Register(NewDefaultsTweak("dock-autohide", "Auto-hide Dock", "Automatically hides and shows the Dock.", CategorySystem, RiskLow, "com.apple.dock", "autohide", "bool", true, "Dock"))
@@ -63,25 +43,15 @@ func init() {
 	Register(NewDefaultsTweak("dock-fastanim", "Fast Dock Animation", "Speeds up the Dock sliding animation.", CategorySystem, RiskLow, "com.apple.dock", "autohide-time-modifier", "float", float64(0.2), "Dock"))
 	Register(NewDefaultsTweak("expose-fast", "Fast Mission Control", "Speeds up Mission Control animations.", CategorySystem, RiskLow, "com.apple.dock", "expose-animation-duration", "float", float64(0.1), "Dock"))
 	Register(NewDefaultsTweak("win-anim-off", "Disable Window Animations", "Disables standard macOS window opening and closing animations.", CategorySystem, RiskLow, "NSGlobalDomain", "NSAutomaticWindowAnimationsEnabled", "bool", false, ""))
-	Register(NewDefaultsTweak("battery-percent", "Battery: Show Percentage", "Shows battery percentage in the menu bar.", CategorySystem, RiskLow, "com.apple.menuextra.battery", "ShowPercent", "string", "YES", "SystemUIServer"))
+	Register(ForCurrentHost(NewDefaultsTweak("battery-percent", "Battery: Show Percentage", "Requests battery percentage in Control Center/menu bar. Battery hardware required; sign out/in if needed.", CategorySystem, RiskLow, "com.apple.controlcenter", "BatteryShowPercentage", "bool", true, "ControlCenter")))
 	Register(NewDefaultsTweak("dock-scale-effect", "Dock: Use Scale Effect", "Changes the minimize effect from Genie to Scale (faster).", CategorySystem, RiskLow, "com.apple.dock", "mineffect", "string", "scale", "Dock"))
 	Register(NewDefaultsTweak("dock-show-recent", "Dock: Hide Recent Apps", "Hides the recent applications section in the Dock.", CategorySystem, RiskLow, "com.apple.dock", "show-recents", "bool", false, "Dock"))
 	Register(NewDefaultsTweak("dock-minimize-to-app", "Dock: Minimize Into App Icon", "Minimizes windows into their application icon instead of the right side.", CategorySystem, RiskLow, "com.apple.dock", "minimize-to-application", "bool", true, "Dock"))
 	Register(NewDefaultsTweak("dock-icon-size-small", "Dock: Small Icon Size", "Sets Dock icon size to 36 pixels (compact).", CategorySystem, RiskLow, "com.apple.dock", "tilesize", "int", 36, "Dock"))
-	Register(NewDefaultsTweak("launchpad-reset-grid", "Launchpad: 7x5 Grid", "Sets Launchpad to show more apps (7 columns, 5 rows).", CategorySystem, RiskLow, "com.apple.dock", "springboard-columns", "int", 7, "Dock"))
+	Register(NewDefaultsTweak("launchpad-reset-grid", "Launchpad: Seven Columns", "Requests seven Launchpad columns on macOS versions that include Launchpad; leaves the row count unchanged.", CategorySystem, RiskLow, "com.apple.dock", "springboard-columns", "int", 7, "Dock"))
 
 	// Screenshots
-	Register(NewCommandTweak(
-		"screenshot-location",
-		"Screenshots: Save to ~/Pictures/Screenshots",
-		"Changes the default screenshot save location instead of cluttering the Desktop.",
-		CategorySystem,
-		RiskLow,
-		`defaults read com.apple.screencapture location 2>/dev/null | grep -q 'Screenshots' && echo "true" || echo "false"`,
-		`mkdir -p ~/Pictures/Screenshots && defaults write com.apple.screencapture location ~/Pictures/Screenshots && killall SystemUIServer`,
-		`defaults delete com.apple.screencapture location && killall SystemUIServer`,
-		false,
-	))
+	Register(newScreenshotLocationTweak())
 	Register(NewDefaultsTweak("screenshot-shadow", "Screenshots: Disable Shadow", "Disables the drop shadow effect on individual window screenshots.", CategorySystem, RiskLow, "com.apple.screencapture", "disable-shadow", "bool", true, "SystemUIServer"))
 	Register(NewDefaultsTweak("screenshot-format-jpg", "Screenshots: Save as JPG", "Changes screenshot format from PNG to JPG for smaller file sizes.", CategorySystem, RiskLow, "com.apple.screencapture", "type", "string", "jpg", "SystemUIServer"))
 	Register(NewDefaultsTweak("screenshot-include-date", "Screenshots: Include Date in Filename", "Adds date/time to screenshot filenames.", CategorySystem, RiskLow, "com.apple.screencapture", "include-date", "bool", true, "SystemUIServer"))
@@ -203,10 +173,10 @@ func init() {
 	Register(NewDefaultsTweak("tm-no-prompt", "Time Machine: Don't Prompt for New Disks", "Prevents Time Machine from asking to use newly connected drives for backups.", CategoryDisk, RiskLow, "com.apple.TimeMachine", "DoNotOfferNewDisksForBackup", "bool", true, ""))
 	Register(NewValueCommandTweak(
 		"tm-no-throttle",
-		"Time Machine: Disable Backup Throttling",
-		"Prevents Time Machine from throttling backups when on battery (faster backups).",
+		"Disable Background Disk I/O Throttling",
+		"Temporarily removes system-wide low-priority disk I/O throttling, including Time Machine. Can increase foreground contention and energy use; resets at reboot.",
 		CategoryDisk,
-		RiskLow,
+		RiskMedium,
 		`sysctl debug.lowpri_throttle_enabled 2>/dev/null | grep -q '0' && echo "true" || echo "false"`,
 		`sysctl -n debug.lowpri_throttle_enabled`,
 		StaticCommandBuilder(`sysctl debug.lowpri_throttle_enabled=0`),
@@ -218,7 +188,7 @@ func init() {
 	Register(NewDefaultsTweak("safari-dev", "Safari: Enable Develop Menu", "Shows the web inspector and developer tools in Safari.", CategoryApps, RiskLow, "com.apple.Safari", "IncludeDevelopMenu", "bool", true, "Safari"))
 	Register(NewDefaultsTweak("safari-no-autoopen", "Safari: Disable Auto-Open", "Stops Safari from automatically opening downloaded 'safe' files.", CategoryApps, RiskLow, "com.apple.Safari", "AutoOpenSafeDownloads", "bool", false, "Safari"))
 	Register(NewDefaultsTweak("safari-show-full-url", "Safari: Show Full URL", "Displays the complete website address in the address bar.", CategoryApps, RiskLow, "com.apple.Safari", "ShowFullURLInSmartSearchField", "bool", true, "Safari"))
-	Register(NewDefaultsTweak("safari-no-autoplay", "Safari: Prevent Auto-Play Videos", "Stops videos from auto-playing on websites.", CategoryApps, RiskLow, "com.apple.Safari", "WebKitMediaPlaybackAllowsInline", "bool", false, "Safari"))
+	Register(Retire(NewDefaultsTweak("safari-no-autoplay", "Safari: Prevent Auto-Play Videos", "Stops videos from auto-playing on websites.", CategoryApps, RiskLow, "com.apple.Safari", "WebKitMediaPlaybackAllowsInline", "bool", false, "Safari"), "Retired: the old inline-playback key does not control autoplay. Use Safari Settings > Websites > Auto-Play."))
 	Register(NewDefaultsTweak("safari-backspace-back", "Safari: Backspace Goes Back", "Enables using Backspace key to navigate back in Safari.", CategoryApps, RiskLow, "com.apple.Safari", "com.apple.Safari.ContentPageGroupIdentifier.WebKit2BackspaceKeyNavigationEnabled", "bool", true, "Safari"))
 	Register(NewDefaultsTweak("textedit-plain", "TextEdit: Default to Plain Text", "Sets TextEdit to use plain text for new documents instead of Rich Text.", CategoryApps, RiskLow, "com.apple.TextEdit", "RichText", "int", 0, "TextEdit"))
 	Register(NewDefaultsTweak("chrome-no-swipe", "Chrome: Disable Swipe Navigation", "Prevents accidentally navigating back/forward using trackpad swipes in Chrome.", CategoryApps, RiskLow, "com.google.Chrome", "AppleEnableSwipeNavigateWithScrolls", "bool", false, "Google Chrome"))
@@ -247,18 +217,8 @@ func init() {
 		true,
 	))
 
-	Register(NewDefaultsTweak("disable-sudden-motion", "Disable Sudden Motion Sensor", "Disables the sudden motion sensor (SSD don't need it, saves CPU).", CategorySystem, RiskLow, "com.apple.PowerManagement", "Sudden-Motion-Sensor", "bool", false, ""))
-	Register(NewCommandTweak(
-		"disable-power-chime",
-		"Disable Power Adapter Chime",
-		"Prevents the chime sound when connecting the power adapter.",
-		CategorySystem,
-		RiskLow,
-		`defaults read com.apple.PowerChime ChimeOnAllHardware 2>/dev/null | grep -q '0' && echo "true" || echo "false"`,
-		`defaults write com.apple.PowerChime ChimeOnAllHardware -bool false && killall PowerChime`,
-		`defaults write com.apple.PowerChime ChimeOnAllHardware -bool true && open /System/Library/CoreServices/PowerChime.app`,
-		false,
-	))
+	Register(Retire(NewDefaultsTweak("disable-sudden-motion", "Disable Sudden Motion Sensor", "Disables the sudden motion sensor (SSD don't need it, saves CPU).", CategorySystem, RiskLow, "com.apple.PowerManagement", "Sudden-Motion-Sensor", "bool", false, ""), "Retired: this preference does not configure the hardware motion sensor and has no demonstrated SSD performance benefit."))
+	Register(NewDefaultsTweak("disable-power-chime", "Disable Power Adapter Chime", "Requests no power-adapter chime on supported hardware.", CategorySystem, RiskLow, "com.apple.PowerChime", "ChimeOnAllHardware", "bool", false, "PowerChime"))
 
 	// Developer Tools
 	Register(NewCommandTweak(

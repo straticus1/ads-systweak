@@ -157,3 +157,29 @@ type failingWriteDefaults struct{ fakeDefaults }
 func (f *failingWriteDefaults) Write(domain, key string, valueType ValueType, value string) error {
 	return errors.New("write failed")
 }
+
+func TestHostAndUserReceiptsAreSeparate(t *testing.T) {
+	client := &fakeDefaults{value: "user", valueType: TypeString}
+	user := newTestStore(t, client)
+	host := *user
+	host.Scope = "currentHost"
+	if err := user.SaveIfAbsent("com.example", "Key"); err != nil {
+		t.Fatal(err)
+	}
+	client.value = "host"
+	if err := host.SaveIfAbsent("com.example", "Key"); err != nil {
+		t.Fatal(err)
+	}
+	if user.path("com.example", "Key") == host.path("com.example", "Key") {
+		t.Fatal("receipt collision")
+	}
+	if err := host.Restore("com.example", "Key"); err != nil {
+		t.Fatal(err)
+	}
+	if err := user.Restore("com.example", "Key"); err != nil {
+		t.Fatal(err)
+	}
+	if len(client.writes) != 2 || client.writes[0].value != "host" || client.writes[1].value != "user" {
+		t.Fatalf("writes %#v", client.writes)
+	}
+}

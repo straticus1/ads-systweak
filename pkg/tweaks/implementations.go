@@ -1,8 +1,9 @@
 package tweaks
 
 import (
-	"errors"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 
 	"ads-systweak/pkg/backup"
@@ -14,20 +15,21 @@ var (
 )
 
 type DefaultsTweak struct {
-	id         string
-	name       string
-	desc       string
-	cat        TweakCategory
-	risk       RiskLevel
-	domain     string
-	key        string
-	valType    string // bool, string, int, float
-	targetVal  interface{}
-	restartApp string
+	id          string
+	name        string
+	desc        string
+	cat         TweakCategory
+	risk        RiskLevel
+	domain      string
+	key         string
+	valType     string // bool, string, int, float
+	targetVal   interface{}
+	restartApp  string
+	currentHost bool
 }
 
 func NewDefaultsTweak(id, name, desc string, cat TweakCategory, risk RiskLevel, domain, key, valType string, targetVal interface{}, restart string) *DefaultsTweak {
-	return &DefaultsTweak{id, name, desc, cat, risk, domain, key, valType, targetVal, restart}
+	return &DefaultsTweak{id, name, desc, cat, risk, domain, key, valType, targetVal, restart, false}
 }
 
 func (d *DefaultsTweak) ID() string              { return d.id }
@@ -42,7 +44,11 @@ func (d *DefaultsTweak) IsApplied() (bool, error) {
 }
 
 func (d *DefaultsTweak) Probe() ProbeResult {
-	out, err := RunCommand("/usr/bin/defaults", "read", d.domain, d.key)
+	args := []string{"read", d.domain, d.key}
+	if d.currentHost {
+		args = append([]string{"-currentHost"}, args...)
+	}
+	out, err := RunCommand("/usr/bin/defaults", args...)
 	if err != nil {
 		return classifyProbeError(err, true)
 	}
@@ -62,58 +68,76 @@ func (d *DefaultsTweak) Probe() ProbeResult {
 		return appliedProbe(actual == target)
 	}
 
-	return appliedProbe(out == fmt.Sprintf("%v", d.targetVal))
+	switch d.valType {
+	case "int":
+		actual, err := strconv.ParseInt(out, 10, 64)
+		target, targetErr := strconv.ParseInt(fmt.Sprint(d.targetVal), 10, 64)
+		if err != nil || targetErr != nil {
+			return ProbeResult{State: ProbeError, Err: fmt.Errorf("invalid integer value for %s: %q", d.id, out)}
+		}
+		return appliedProbe(actual == target)
+	case "float":
+		actual, err := strconv.ParseFloat(out, 64)
+		target, targetErr := strconv.ParseFloat(fmt.Sprint(d.targetVal), 64)
+		if err != nil || targetErr != nil || math.IsNaN(actual) || math.IsInf(actual, 0) || math.IsNaN(target) || math.IsInf(target, 0) {
+			return ProbeResult{State: ProbeError, Err: fmt.Errorf("invalid floating point value for %s: %q", d.id, out)}
+		}
+		// defaults may print a stored float with a different decimal representation.
+		return appliedProbe(math.Abs(actual-target) <= 1e-7*math.Max(1, math.Abs(target)))
+	case "string":
+		return appliedProbe(out == fmt.Sprint(d.targetVal))
+	default:
+		return ProbeResult{State: ProbeError, Err: fmt.Errorf("unsupported preference type %q", d.valType)}
+	}
+}
+
+func (d *DefaultsTweak) writeArgs() ([]string, error) {
+	value := fmt.Sprint(d.targetVal)
+	switch d.valType {
+	case "bool":
+		if _, ok := d.targetVal.(bool); !ok {
+			return nil, fmt.Errorf("expected bool for %s", d.id)
+		}
+	case "int":
+		if _, err := strconv.ParseInt(value, 10, 64); err != nil {
+			return nil, fmt.Errorf("invalid integer target for %s: %w", d.id, err)
+		}
+	case "float":
+		v, err := strconv.ParseFloat(value, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, fmt.Errorf("invalid float target for %s", d.id)
+		}
+	case "string":
+		if _, ok := d.targetVal.(string); !ok {
+			return nil, fmt.Errorf("expected string for %s", d.id)
+		}
+	default:
+		return nil, fmt.Errorf("unsupported preference type %q", d.valType)
+	}
+	args := []string{"write", d.domain, d.key, "-" + d.valType, value}
+	if d.currentHost {
+		args = append([]string{"-currentHost"}, args...)
+	}
+	return args, nil
 }
 
 func (d *DefaultsTweak) Apply() error {
-	var valStr string
-	if d.valType == "bool" {
-		if v, ok := d.targetVal.(bool); ok {
-			valStr = "false"
-			if v {
-				valStr = "true"
-			}
-		} else {
-			return fmt.Errorf("internal type error: expected bool for %s", d.ID())
-		}
-	} else {
-		valStr = fmt.Sprintf("%v", d.targetVal)
-	}
-
-	// For floats/ints we might need specific types, but generally string/bool covers most
-	typeFlag := ""
-	switch d.valType {
-	case "bool":
-		typeFlag = "-bool"
-	case "int":
-		typeFlag = "-int"
-	case "float":
-		typeFlag = "-float"
-	case "string":
-		typeFlag = "-string"
-		valStr = fmt.Sprintf("\"%s\"", valStr)
-	}
-
-	cmd := fmt.Sprintf("defaults write %s %s %s %s", d.domain, d.key, typeFlag, valStr)
-
-	if DryRun {
-		fmt.Printf("[DRY RUN] Apply DefaultsTweak (%s): %s\n", d.id, cmd)
-		return nil
-	}
-
-	if err := saveDefaultsBackup(d.domain, d.key); err != nil {
-		return fmt.Errorf("back up %s/%s: %w", d.domain, d.key, err)
-	}
-
-	_, err := RunShell(cmd)
+	args, err := d.writeArgs()
 	if err != nil {
 		return err
 	}
-
+	if DryRun {
+		fmt.Printf("[DRY RUN] Apply DefaultsTweak (%s): defaults %q\n", d.id, args)
+		return nil
+	}
+	if err := d.save(); err != nil {
+		return fmt.Errorf("back up %s/%s: %w", d.domain, d.key, err)
+	}
+	if _, err := RunCommand("/usr/bin/defaults", args...); err != nil {
+		return err
+	}
 	if d.restartApp != "" {
-		if err := RestartApp(d.restartApp); err != nil {
-			return err
-		}
+		return RestartApp(d.restartApp)
 	}
 	return nil
 }
@@ -124,14 +148,8 @@ func (d *DefaultsTweak) Revert() error {
 		return nil
 	}
 
-	err := restoreDefaultsBackup(d.domain, d.key)
-	if errors.Is(err, backup.ErrNoBackup) {
-		_, err = RunCommand("/usr/bin/defaults", "delete", d.domain, d.key)
-		if err != nil && !strings.Contains(strings.ToLower(err.Error()), "does not exist") {
-			return err
-		}
-	} else if err != nil {
-		return err
+	if err := d.restore(); err != nil {
+		return fmt.Errorf("restore %s/%s: %w", d.domain, d.key, err)
 	}
 	if d.restartApp != "" {
 		if err := RestartApp(d.restartApp); err != nil {
@@ -174,7 +192,11 @@ func (c *CommandTweak) Probe() ProbeResult {
 		return classifyProbeError(err, false)
 	}
 	normalized := strings.ToLower(strings.TrimSpace(out))
-	return appliedProbe(normalized == "true" || normalized == "1" || normalized == "yes")
+	value, ok := parseDefaultsBool(normalized)
+	if !ok {
+		return ProbeResult{State: ProbeError, Err: fmt.Errorf("unexpected probe output for %s: %q", c.id, out)}
+	}
+	return appliedProbe(value)
 }
 
 func parseDefaultsBool(value string) (bool, bool) {
@@ -197,7 +219,7 @@ func appliedProbe(applied bool) ProbeResult {
 
 func classifyProbeError(err error, missingIsOff bool) ProbeResult {
 	text := strings.ToLower(err.Error())
-	if missingIsOff && (strings.Contains(text, "does not exist") || strings.Contains(text, "not found")) {
+	if missingIsOff && strings.Contains(text, "does not exist") {
 		return ProbeResult{State: ProbeOff}
 	}
 	if strings.Contains(text, "permission denied") || strings.Contains(text, "not permitted") || strings.Contains(text, "not authorized") {
@@ -234,3 +256,21 @@ func (c *CommandTweak) Revert() error {
 	_, err := RunShell(c.revertCmd)
 	return err
 }
+
+func (d *DefaultsTweak) save() error {
+	if d.currentHost {
+		return saveHostBackup(d.domain, d.key)
+	}
+	return saveDefaultsBackup(d.domain, d.key)
+}
+func (d *DefaultsTweak) restore() error {
+	if d.currentHost {
+		return restoreHostBackup(d.domain, d.key)
+	}
+	return restoreDefaultsBackup(d.domain, d.key)
+}
+
+var saveHostBackup = backup.SaveCurrentHost
+var restoreHostBackup = backup.RestoreCurrentHost
+
+func ForCurrentHost(d *DefaultsTweak) *DefaultsTweak { d.currentHost = true; return d }

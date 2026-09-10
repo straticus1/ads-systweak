@@ -33,6 +33,7 @@ const (
 // BackupEntry is an exact, typed receipt captured before a preference mutation.
 type BackupEntry struct {
 	Domain    string    `json:"domain"`
+	Scope     string    `json:"scope,omitempty"`
 	Key       string    `json:"key"`
 	Value     string    `json:"value,omitempty"`
 	Type      ValueType `json:"type,omitempty"`
@@ -50,6 +51,7 @@ type DefaultsClient interface {
 // Store manages rollback receipts in a directory.
 type Store struct {
 	Dir    string
+	Scope  string
 	Client DefaultsClient
 	Now    func() time.Time
 }
@@ -66,7 +68,7 @@ func (s *Store) SaveIfAbsent(domain, key string) error {
 	}
 
 	value, valueType, err := s.Client.Read(domain, key)
-	entry := BackupEntry{Domain: domain, Key: key, Timestamp: s.Now().Format(time.RFC3339Nano)}
+	entry := BackupEntry{Domain: domain, Key: key, Scope: s.Scope, Timestamp: s.Now().Format(time.RFC3339Nano)}
 	if err == nil {
 		if !supported(valueType) {
 			return fmt.Errorf("%w: %s", ErrUnsupportedType, valueType)
@@ -94,7 +96,7 @@ func (s *Store) Load(domain, key string) (BackupEntry, error) {
 	if err := json.Unmarshal(data, &entry); err != nil {
 		return entry, fmt.Errorf("decode backup receipt: %w", err)
 	}
-	if entry.Domain != domain || entry.Key != key {
+	if entry.Domain != domain || entry.Key != key || entry.Scope != s.Scope {
 		return entry, errors.New("backup receipt identity mismatch")
 	}
 	return entry, nil
@@ -134,7 +136,11 @@ func (s *Store) validate() error {
 }
 
 func (s *Store) path(domain, key string) string {
-	hash := sha256.Sum256([]byte(domain + "\x00" + key))
+	identity := domain + "\x00" + key
+	if s.Scope != "" {
+		identity = s.Scope + "\x00" + identity
+	}
+	hash := sha256.Sum256([]byte(identity))
 	return filepath.Join(s.Dir, fmt.Sprintf("%x.json", hash))
 }
 
@@ -175,10 +181,20 @@ func writeJSONAtomic(path string, value any) error {
 	return os.Rename(tmpName, path)
 }
 
-type commandDefaultsClient struct{ runner execx.Runner }
+type commandDefaultsClient struct {
+	runner      execx.Runner
+	currentHost bool
+}
+
+func (c commandDefaultsClient) run(args ...string) (string, error) {
+	if c.currentHost {
+		args = append([]string{"-currentHost"}, args...)
+	}
+	return c.runner.Run(context.Background(), "/usr/bin/defaults", args...)
+}
 
 func (c commandDefaultsClient) Read(domain, key string) (string, ValueType, error) {
-	typeOutput, err := c.runner.Run(context.Background(), "/usr/bin/defaults", "read-type", domain, key)
+	typeOutput, err := c.run("read-type", domain, key)
 	if err != nil {
 		if isMissing(err) {
 			return "", "", ErrNotFound
@@ -189,17 +205,17 @@ func (c commandDefaultsClient) Read(domain, key string) (string, ValueType, erro
 	if err != nil {
 		return "", "", err
 	}
-	value, err := c.runner.Run(context.Background(), "/usr/bin/defaults", "read", domain, key)
+	value, err := c.run("read", domain, key)
 	return value, valueType, err
 }
 
 func (c commandDefaultsClient) Write(domain, key string, valueType ValueType, value string) error {
-	_, err := c.runner.Run(context.Background(), "/usr/bin/defaults", "write", domain, key, "-"+string(valueType), value)
+	_, err := c.run("write", domain, key, "-"+string(valueType), value)
 	return err
 }
 
 func (c commandDefaultsClient) Delete(domain, key string) error {
-	_, err := c.runner.Run(context.Background(), "/usr/bin/defaults", "delete", domain, key)
+	_, err := c.run("delete", domain, key)
 	if isMissing(err) {
 		return nil
 	}
@@ -227,7 +243,7 @@ func isMissing(err error) bool {
 		return false
 	}
 	text := strings.ToLower(err.Error())
-	return strings.Contains(text, "does not exist") || strings.Contains(text, "not found")
+	return strings.Contains(text, "does not exist")
 }
 
 func defaultStore() (*Store, error) {
@@ -288,9 +304,36 @@ func RestoreAll() error {
 			restoreErrors = append(restoreErrors, decodeErr)
 			continue
 		}
-		if restoreErr := store.Restore(entry.Domain, entry.Key); restoreErr != nil {
+		scoped := *store
+		if entry.Scope != "" && entry.Scope != "currentHost" {
+			restoreErrors = append(restoreErrors, fmt.Errorf("unknown receipt scope %q", entry.Scope))
+			continue
+		}
+		scoped.Scope = entry.Scope
+		scoped.Client = commandDefaultsClient{runner: execx.OSRunner{}, currentHost: entry.Scope == "currentHost"}
+		if restoreErr := scoped.Restore(entry.Domain, entry.Key); restoreErr != nil {
 			restoreErrors = append(restoreErrors, restoreErr)
 		}
 	}
 	return errors.Join(restoreErrors...)
+}
+
+// SaveCurrentHost captures a host-scoped preference separately from user-wide values.
+func SaveCurrentHost(domain, key string) error {
+	store, err := defaultStore()
+	if err != nil {
+		return err
+	}
+	store.Scope = "currentHost"
+	store.Client = commandDefaultsClient{runner: execx.OSRunner{}, currentHost: true}
+	return store.SaveIfAbsent(domain, key)
+}
+func RestoreCurrentHost(domain, key string) error {
+	store, err := defaultStore()
+	if err != nil {
+		return err
+	}
+	store.Scope = "currentHost"
+	store.Client = commandDefaultsClient{runner: execx.OSRunner{}, currentHost: true}
+	return store.Restore(domain, key)
 }

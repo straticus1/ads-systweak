@@ -62,7 +62,7 @@ var Verbose bool
 
 // Register adds a tweak to the global registry
 func Register(t Tweak) {
-	Registry = append(Registry, t)
+	Registry = append(Registry, &CatalogTweak{Tweak: t, metadata: catalogMetadata(t)})
 }
 
 // GetByCategory returns all tweaks belonging to a specific category

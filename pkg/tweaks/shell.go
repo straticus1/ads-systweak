@@ -2,7 +2,9 @@ package tweaks
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"ads-systweak/pkg/execx"
@@ -28,52 +30,47 @@ func RunCommand(name string, args ...string) (string, error) {
 
 // CheckDefaultsBool checks if a boolean default is set to true
 func CheckDefaultsBool(domain, key string) (bool, error) {
-	out, err := RunShell(fmt.Sprintf("defaults read %s %s", domain, key))
-	if err != nil {
-		// defaults read fails if key does not exist
-		return false, nil
+	out, err := CheckDefaultsString(domain, key)
+	if err != nil || out == "" {
+		return false, err
 	}
-	out = strings.TrimSpace(out)
-	if out == "1" || out == "true" {
-		return true, nil
+	value, ok := parseDefaultsBool(out)
+	if !ok {
+		return false, fmt.Errorf("unexpected boolean value %q", out)
 	}
-	return false, nil
+	return value, nil
 }
 
-// CheckDefaultsString reads a string default
 func CheckDefaultsString(domain, key string) (string, error) {
-	out, err := RunShell(fmt.Sprintf("defaults read %s %s", domain, key))
-	if err != nil {
+	out, err := RunCommand("/usr/bin/defaults", "read", domain, key)
+	if err != nil && classifyProbeError(err, true).State == ProbeOff {
 		return "", nil
 	}
-	return strings.TrimSpace(out), nil
+	return out, err
 }
 
-// WriteDefaultsBool writes a boolean to a defaults domain
 func WriteDefaultsBool(domain, key string, val bool) error {
-	v := "false"
-	if val {
-		v = "true"
-	}
-	_, err := RunShell(fmt.Sprintf("defaults write %s %s -bool %s", domain, key, v))
+	_, err := RunCommand("/usr/bin/defaults", "write", domain, key, "-bool", strconv.FormatBool(val))
 	return err
 }
 
-// WriteDefaultsString writes a string to a defaults domain
 func WriteDefaultsString(domain, key, val string) error {
-	_, err := RunShell(fmt.Sprintf("defaults write %s %s -string \"%s\"", domain, key, val))
+	_, err := RunCommand("/usr/bin/defaults", "write", domain, key, "-string", val)
 	return err
 }
 
-// DeleteDefaultsKey removes a key from a defaults domain
 func DeleteDefaultsKey(domain, key string) error {
-	_, err := RunShell(fmt.Sprintf("defaults delete %s %s", domain, key))
+	_, err := RunCommand("/usr/bin/defaults", "delete", domain, key)
 	return err
 }
 
-// RestartApp gracefully restarts a macOS app (like Finder or Dock)
+// RestartApp signals an existing process; macOS relaunches system UI services.
 func RestartApp(appName string) error {
-	_, err := RunShell(fmt.Sprintf("killall %s", appName))
+	_, err := RunCommand("/usr/bin/killall", appName)
+	var commandErr *execx.CommandError
+	if errors.As(err, &commandErr) && strings.Contains(commandErr.Stderr, "No matching processes belonging to you were found") {
+		return nil // The preference will take effect when the app next launches.
+	}
 	return err
 }
 
