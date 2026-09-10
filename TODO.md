@@ -10,6 +10,10 @@ The visual interfaces also hide all High-risk tweaks behind a session-only Dange
 Zone. Unlocking requires an acknowledgement and exact typed phrase; the web API
 enforces a memory-only capability, and execution retains a separate confirmation.
 
+The refinement pass adds ten preference tweaks, fixes numeric detection and direct
+preference execution, adds exact screenshot/Library rollback, and retires two
+misleading entries. See [docs/TWEAK-AUDIT.md](docs/TWEAK-AUDIT.md) for sources and limits.
+
 ## Release blockers
 
 - [ ] Exercise every mutating tweak in disposable macOS VMs, recording expected
@@ -17,7 +21,8 @@ enforces a memory-only capability, and execution retains a separate confirmation
 - [ ] Run hardware-specific checks on Intel and Apple silicon Macs, especially NVRAM,
   power, networking, firewall, and security-related operations.
 - [ ] Decide and document the supported macOS version range from that test matrix.
-- [ ] Add CI for unit tests, race tests, vet, builds, and registry validation.
+- [x] Add CI for unit tests, race tests, vet, builds, and registry validation
+  on macOS 15/26 Intel and Apple silicon (remote runs pending).
 - [ ] Produce a signed, hardened-runtime, notarized universal application bundle.
 - [ ] Add release automation, checksums, a changelog, and installation instructions.
 - [ ] Capture current screenshots only after the release UI is frozen.
@@ -28,8 +33,10 @@ enforces a memory-only capability, and execution retains a separate confirmation
 - [ ] Add an in-app receipt inspector/export flow without exposing unrelated values.
 - [ ] Add a “restore all” preview showing exactly which receipts are actionable.
 - [ ] Replace remaining legacy privileged command strings with narrowly typed helpers.
-- [ ] Audit every registry entry against current Apple behavior and attach provenance
-  and last-tested OS/build metadata.
+- [x] Attach provenance, version/architecture boundaries, and scoped test evidence
+  to every registry entry; expose metadata in CLI and visual interfaces.
+- [ ] Complete visible-effect and hardware validation for all unverified entries
+  in docs/COMPATIBILITY-MATRIX.md.
 - [ ] Define timeouts and cancellation for long-running external tools.
 - [ ] Add structured, redacted audit logs for plans and command outcomes.
 

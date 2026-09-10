@@ -17,6 +17,13 @@ still launched directly; the unavoidable privileged command string is escaped be
 being embedded in AppleScript. New privileged tweaks should use fixed executable
 paths and validate any variable input before constructing that command.
 
+## Version compatibility
+
+Every registered tweak has a compatibility wrapper. It blocks known version and
+architecture mismatches, retired settings and missing tools before probing or
+mutating. A hypothetical `catalog --os` preview does not change execution's host
+checks. See [COMPATIBILITY.md](COMPATIBILITY.md) for the evidence policy.
+
 ## Probe and plan behavior
 
 A probe returns one of five states:
@@ -65,6 +72,12 @@ applies.
 During rollback, an existing original value is written with its recorded type; an
 originally absent value is deleted. A receipt is consumed only after restoration
 succeeds. Failed restores leave the receipt available for diagnosis or retry.
+Without a receipt, preference rollback returns an error and performs no deletion.
+
+Host-scoped defaults use a separate receipt identity and restore with
+`-currentHost`. They are local-machine receipts and must not be transferred to
+another Mac. Grouped trackpad changes capture all component receipts before any
+write; partial restores can retry the remaining receipts.
 
 ## Command-state receipts
 

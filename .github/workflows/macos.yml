@@ -1,0 +1,40 @@
+name: macOS compatibility
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15, macos-26-intel, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Record actual host
+        run: |
+          sw_vers
+          uname -m
+          go version
+      - name: Tests (includes disposable-directory file-flag round trips)
+        run: go test ./...
+      - name: Race detector
+        run: go test -race ./pkg/...
+      - name: Static checks and build
+        run: |
+          go vet ./...
+          go build ./...
+          node --check pkg/api/web/app.js
+      - name: Check catalog documentation
+        run: |
+          go run . catalog --os 26.6.2 --arch arm64 --json > catalog.json
+          python3 scripts/catalog-matrix.py < catalog.json > catalog-matrix.md
+          diff -u docs/COMPATIBILITY-MATRIX.md catalog-matrix.md

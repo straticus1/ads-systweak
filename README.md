@@ -1,6 +1,6 @@
 # After Dark System Tools
 
-An open-source macOS tweaker with 80+ settings for Finder, Dock, input, apps,
+An open-source macOS tweaker with 100+ catalog entries for Finder, Dock, input, apps,
 networking, power, privacy, and developer workflows. It includes a native GUI,
 a scriptable CLI, staged plans, risk labels, and rollback receipts.
 
@@ -28,7 +28,7 @@ views for modern system and kernel extensions.
 
 ## Build and run
 
-Go 1.24 or later is recommended.
+Go 1.25.7 or later is required (as declared in `go.mod`).
 
 ```bash
 git clone https://github.com/straticus1/ads-systweak.git
@@ -78,6 +78,11 @@ the operator unlocks Danger Zone for that session.
 - **Maximum Performance** changes interface animation delays only. It does not
   disable security controls, search, backups, or filesystem integrity checks.
 
+The **Focused Navigation** preset adds stable Spaces ordering, current-folder
+Finder search, folders-first sorting, and Tab navigation through controls. Ten new
+preferences and the corrected/retired entries are documented in the
+[tweak refinement audit](docs/TWEAK-AUDIT.md), including provenance and testing limits.
+
 ## State and rollback
 
 Desired state and pre-approvals live in `~/.ads-systweak.json`. Preference and
@@ -85,11 +90,27 @@ command-state receipts live in `~/.ads-systweak-backups/`. These files are writt
 atomically with owner-only permissions.
 
 Rollback is exact for supported scalar `defaults` values and command tweaks that
-capture their original state. A receipt is retained if restoration fails. One-shot
+capture their original state. A receipt is retained if restoration fails. Revert refuses to change a preference
+when its original-state receipt is missing. One-shot
 actions and settings for which macOS exposes no reliable prior state are not claimed
 to be reversible. See [docs/SAFETY.md](docs/SAFETY.md) for the detailed model.
 
 ## Compatibility
+
+Every tweak now includes macOS version boundaries, architecture restrictions,
+review notes, sources, activation guidance and per-version evidence tags. The
+catalog targets Tahoe 26.6.2; unverified settings are labeled honestly, and known
+incompatibilities are blocked even through direct CLI commands.
+
+```bash
+./ads-systweak catalog --os 26.6.2 --arch arm64
+./ads-systweak catalog --os 26.6.2 --arch arm64 --json
+```
+
+Fourteen further settings cover window tiling, Stage Manager, desktop behavior,
+screenshots and Finder. See the [compatibility policy](docs/COMPATIBILITY.md) and
+[complete 107-entry matrix](docs/COMPATIBILITY-MATRIX.md). Source review and unit
+checks do not certify all visible effects on Tahoe.
 
 - Runtime mutations are supported on macOS only; other operating systems receive a
   warning and report mutation requirements as unsupported.
