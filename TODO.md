@@ -14,6 +14,11 @@ The refinement pass adds ten preference tweaks, fixes numeric detection and dire
 preference execution, adds exact screenshot/Library rollback, and retires two
 misleading entries. See [docs/TWEAK-AUDIT.md](docs/TWEAK-AUDIT.md) for sources and limits.
 
+The scan/wizard review is documented in [docs/REVIEW-2026-09.md](docs/REVIEW-2026-09.md).
+Current scan coverage and limitations are in [docs/SCANS-AND-WIZARD.md](docs/SCANS-AND-WIZARD.md).
+Unchecked items below remain work; hardware, signing and entitlement tasks require
+external validation or credentials.
+
 ## Release blockers
 
 - [ ] Exercise every mutating tweak in disposable macOS VMs, recording expected
@@ -37,7 +42,9 @@ misleading entries. See [docs/TWEAK-AUDIT.md](docs/TWEAK-AUDIT.md) for sources a
   to every registry entry; expose metadata in CLI and visual interfaces.
 - [ ] Complete visible-effect and hardware validation for all unverified entries
   in docs/COMPATIBILITY-MATRIX.md.
-- [ ] Define timeouts and cancellation for long-running external tools.
+- [x] Bound shared command execution, diagnostics, wizard scans and staging; add
+  cancellation for scans and native plan checks. See docs/SCANS-AND-WIZARD.md.
+- [ ] Extend cancellation to remaining legacy standalone command flows.
 - [ ] Add structured, redacted audit logs for plans and command outcomes.
 
 ## macOS-native capabilities
@@ -63,15 +70,17 @@ misleading entries. See [docs/TWEAK-AUDIT.md](docs/TWEAK-AUDIT.md) for sources a
 - [ ] Show probe errors and remediation inline rather than only in dialogs or CLI text.
 - [ ] Add config import/export with validation, diff preview, and secret-safe output.
 - [ ] Add shell completion and machine-readable JSON output for automation.
-- [ ] Add progress and cancellation for large plans.
+- [x] Add progress and cancellation for native plan checks, progress and stop after
+  the current change for execution, and scan/cancel/review flows in both wizards.
+- [x] Add profile-based, explainable Low-risk preference recommendations.
 - [ ] Improve accessibility, keyboard navigation, and VoiceOver labeling.
 - [ ] Write per-tweak documentation explaining effect, risk, requirements, and exact
   rollback behavior.
 
 ## Distribution and community
 
-- [ ] Add issue templates that request `doctor` output and a tweak ID.
-- [ ] Add contributor guidance and a checklist for safe tweak submissions.
+- [x] Add issue templates that request `doctor` output and a tweak ID.
+- [x] Add contributor guidance and a checklist for safe tweak submissions.
 - [ ] Publish a Homebrew cask only after signing/notarization and release automation.
 - [ ] Consider fleet/MDM workflows as a separate authenticated product architecture;
   do not extend the loopback web server into a remote management service.
