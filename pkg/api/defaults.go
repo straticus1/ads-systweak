@@ -136,15 +136,7 @@ func handleDeleteKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleRestoreDefaults(w http.ResponseWriter, r *http.Request) {
-	if tweaks.DryRun {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	if err := backup.RestoreAll(); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusOK)
+	http.Error(w, "Use Recovery to preview and confirm selected receipts before restoring.", http.StatusConflict)
 }
 
 func validateDefaultsName(value string) error {

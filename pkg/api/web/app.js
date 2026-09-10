@@ -289,25 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnAddKey = document.getElementById('btn-add-key');
     const btnRestoreAll = document.getElementById('btn-restore-all');
 
-    if (btnRestoreAll) {
-        btnRestoreAll.addEventListener('click', async () => {
-            if (confirm("WARNING: This will restore all macOS defaults that have been modified via this tool from their backups. Are you absolutely sure?")) {
-                try {
-                    btnRestoreAll.textContent = "Restoring...";
-                    btnRestoreAll.disabled = true;
-                    const res = await apiFetch('/api/defaults/restore', { method: 'POST' });
-                    if (!res.ok) throw new Error(await res.text());
-                    showToast("Restored successfully. Please restart your Mac.");
-                    if (currentDomain) loadDomainKeys(currentDomain);
-                } catch (e) {
-                    showToast("Failed to restore: " + e.message);
-                } finally {
-                    btnRestoreAll.textContent = "Restore All Backups";
-                    btnRestoreAll.disabled = false;
-                }
-            }
-        });
-    }
+    if (btnRestoreAll) btnRestoreAll.addEventListener('click', () => { document.querySelector('[data-tab="recovery"]').click(); });
 
     // Modal
     const modal = document.getElementById('add-key-modal');
@@ -514,7 +496,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Start
-    window.ADS = {apiFetch, showToast, loadTweaks};
+    window.ADS = {apiFetch, showToast, loadTweaks, dangerHeaders: () => dangerCapability ? {"X-ADS-Danger-Unlock": dangerCapability} : {}};
     loadTweaks();
 
     // --- AUTORUNS ---

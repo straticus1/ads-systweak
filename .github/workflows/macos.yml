@@ -35,6 +35,7 @@ jobs:
           node --check pkg/api/web/app.js
           node --check pkg/api/web/wizard.js
           node --check pkg/api/web/native.js
+          node --check pkg/api/web/recovery.js
           node --test pkg/api/web/view-utils.test.cjs
       - name: Check catalog documentation
         run: |

@@ -19,6 +19,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
                     Built-in Tweaks
                 </button>
+                <button class="nav-item" data-tab="recovery">Recovery &amp; Activity</button>
                 <button class="nav-item" data-tab="native">Mac Diagnostics</button>
                 <button class="nav-item" data-tab="wizard">Tweak Wizard</button>
                 <button class="nav-item danger-nav" data-tab="danger">
@@ -107,6 +108,34 @@
                     <progress id="native-progress" hidden aria-label="Native diagnostic progress"></progress>
                     <p id="native-status" role="status" aria-live="polite">Choose a diagnostic to scan. No settings are changed.</p>
                     <div id="native-results"></div>
+                </div>
+            </section>
+
+            <section id="recovery-tab" class="tab-pane">
+                <header class="page-header"><div><h2>Recovery &amp; Activity</h2><p>Inspect saved originals, review restores, and manage staged configuration.</p></div></header>
+                <div class="wizard-content">
+                    <p id="recovery-status" role="status" aria-live="polite">Load receipts to begin.</p>
+                    <h3>Backup receipts</h3>
+                    <button class="btn" id="receipt-refresh">Load / refresh receipts</button>
+                    <button class="btn" id="receipt-select-all">Select all restorable</button>
+                    <button class="btn" id="receipt-inspect">Inspect selected originals</button>
+                    <button class="btn" id="receipt-hide">Hide originals</button>
+                    <button class="btn" id="receipt-export">Export selected receipts</button>
+                    <div id="receipt-list"></div><pre id="receipt-originals" hidden></pre>
+                    <button class="btn" id="restore-preview-button">Preview selected restores</button>
+                    <div id="restore-preview"></div>
+                    <button class="btn primary" id="restore-confirm" disabled>Confirm restore</button>
+                    <button class="btn" id="restore-stop" disabled>Stop after current restore</button>
+                    <progress id="restore-progress" max="1" value="0" aria-label="Restore progress"></progress>
+                    <h3>Staged configuration</h3>
+                    <p>Exports contain tweak IDs and desired states only. Import never applies settings or imports preapprovals.</p>
+                    <button class="btn" id="config-export">Export config</button>
+                    <label for="config-file">Import JSON file</label><input id="config-file" type="file" accept=".json,application/json">
+                    <label for="config-mode">Import mode</label><select id="config-mode"><option value="merge">Merge into existing staged settings</option><option value="replace">Replace staged settings</option></select>
+                    <button class="btn" id="config-preview-button">Preview config diff</button>
+                    <div id="config-preview"></div><button class="btn primary" id="config-confirm" disabled>Confirm staging</button>
+                    <h3>Activity</h3><p>Recent outcomes and hashed references. Values, arguments, output and error text are not logged.</p>
+                    <button class="btn" id="activity-refresh">Refresh activity</button><div id="activity-list"></div>
                 </div>
             </section>
 
@@ -318,5 +347,6 @@
     <script src="app.js"></script>
     <script src="wizard.js"></script>
     <script src="native.js"></script>
+    <script src="recovery.js"></script>
 </body>
 </html>

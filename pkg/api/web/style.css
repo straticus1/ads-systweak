@@ -721,3 +721,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 #native-results dt { font-weight: 600; margin-top: 12px; }
 #native-results dd { margin: 4px 0 12px 16px; line-height: 1.5; }
 #native-progress { width: 100%; }
+
+#receipt-originals { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+#restore-preview, #config-preview, #activity-list { overflow-wrap: anywhere; }

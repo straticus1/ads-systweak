@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ads-systweak/pkg/analytics"
+	"ads-systweak/pkg/audit"
 	"ads-systweak/pkg/backup"
 	"ads-systweak/pkg/state"
 	"ads-systweak/pkg/tweaks"
@@ -32,6 +33,7 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 
 	tabs := container.NewAppTabs()
 	tabs.SetTabLocation(container.TabLocationLeading)
+	tabs.Append(container.NewTabItem("Recovery & Activity", buildRecoveryTab(win, cfg, dangerState)))
 	tabs.Append(container.NewTabItem("Mac Diagnostics", buildNativeTab()))
 	tabs.Append(container.NewTabItem("Tweak Wizard", buildWizardTab(win, cfg)))
 
@@ -89,6 +91,10 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 		progressDialog.Show()
 		go func() {
 			var errs []string
+			if err := audit.Record("plan", "started", "staged-plan"); err != nil {
+				errs = append(errs, "Cannot record plan intent: "+err.Error())
+				stop.Store(true)
+			}
 			appliedCount := 0
 			for i, item := range plan {
 				if stop.Load() {
@@ -110,6 +116,19 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 				fyne.Do(func() { progress.SetValue(float64(i+1) / float64(len(plan))) })
 			}
 
+			outcome := "succeeded"
+			if tweaks.DryRun {
+				outcome = "dry_run"
+			}
+			if stop.Load() {
+				outcome = "canceled"
+			}
+			if len(errs) > 0 {
+				outcome = "failed"
+			}
+			if err := audit.Record("plan", outcome, "staged-plan"); err != nil {
+				errs = append(errs, "Plan finished but activity log could not be saved: "+err.Error())
+			}
 			fyne.Do(func() {
 				applyBtn.Enable()
 				progressDialog.Hide()
@@ -436,24 +455,8 @@ func buildDefaultsEditorTab(win fyne.Window) fyne.CanvasObject {
 	})
 	deleteBtn.Importance = widget.DangerImportance
 
-	restoreBtn := widget.NewButton("Restore All Backups", func() {
-		dialog.ShowConfirm("Restore All Backups",
-			"This will restore all backed-up default values. Are you sure?",
-			func(confirmed bool) {
-				if !confirmed {
-					return
-				}
-				go func() {
-					err := backup.RestoreAll()
-					fyne.Do(func() {
-						if err != nil {
-							dialog.ShowError(err, win)
-						} else {
-							dialog.ShowInformation("Success", "All supported backups restored successfully", win)
-						}
-					})
-				}()
-			}, win)
+	restoreBtn := widget.NewButton("Review Backups", func() {
+		dialog.ShowInformation("Recovery & Activity", "Open Recovery & Activity to inspect saved originals, preview selected restores, and confirm the exact operations.", win)
 	})
 	restoreBtn.Importance = widget.DangerImportance
 	headerActions := container.NewHBox(editBtn, deleteBtn, restoreBtn)

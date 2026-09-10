@@ -42,7 +42,7 @@ func mutationSecurity(expectedOrigin, token string, next http.Handler) http.Hand
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, maxMutationBody)
 		}
-		if isMutation(r.Method) && strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/wizard/scan" && !strings.HasPrefix(r.URL.Path, "/api/native/") {
+		if isMutation(r.Method) && strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/wizard/scan" && !strings.HasPrefix(r.URL.Path, "/api/native/") && !strings.HasPrefix(r.URL.Path, "/api/recovery/stop/") {
 			mutationMu.Lock()
 			defer mutationMu.Unlock()
 			if r.Context().Err() != nil {

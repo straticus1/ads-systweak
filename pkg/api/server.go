@@ -56,6 +56,16 @@ func buildHandler(expectedOrigin, token string) (http.Handler, error) {
 		return nil, err
 	}
 	mux.Handle("/", http.FileServer(http.FS(subFS)))
+	recovery := newRecoveryAPI(danger)
+	mux.HandleFunc("GET /api/recovery/receipts", recovery.list)
+	mux.HandleFunc("POST /api/recovery/export", recovery.export)
+	mux.HandleFunc("POST /api/recovery/preview", recovery.preview)
+	mux.HandleFunc("POST /api/recovery/restore", recovery.restore)
+	mux.HandleFunc("POST /api/recovery/stop/{job}", recovery.stop)
+	mux.HandleFunc("GET /api/activity", handleActivity)
+	mux.HandleFunc("GET /api/config/export", handleConfigExport)
+	mux.HandleFunc("POST /api/config/preview", handleConfigPreview)
+	mux.HandleFunc("POST /api/config/import", handleConfigImport)
 	mux.HandleFunc("GET /api/native", handleNativeSections)
 	mux.HandleFunc("POST /api/native/{id}", handleNativeDiagnostic)
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
