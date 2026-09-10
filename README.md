@@ -19,6 +19,8 @@ a scriptable CLI, staged plans, risk labels, and rollback receipts.
 - Saves typed preference values and supported command state before first mutation.
 - Restores from receipts only after a successful rollback.
 - Offers a local web UI protected by same-origin and CSRF checks.
+- Provides read-only [Mac Diagnostics](docs/NATIVE-DIAGNOSTICS.md) for power, disks,
+  snapshots, app services/VPNs, log errors and privacy/entitlement readiness.
 - Keeps analytics disabled unless `ADS_ANALYTICS_ENABLED=true` is explicitly set.
 
 Examples include showing hidden files, Finder path/status bars, Safari's developer
@@ -28,7 +30,8 @@ views for modern system and kernel extensions.
 
 ## Build and run
 
-Go 1.25.7 or later is required (as declared in `go.mod`).
+Go 1.25.7 or later is required (as declared in `go.mod`), with cgo and a recent
+Xcode macOS SDK for the native frameworks.
 
 ```bash
 git clone https://github.com/straticus1/ads-systweak.git
@@ -50,6 +53,10 @@ from source avoids implying that an unsigned development binary is production-re
 ```bash
 # Check this Mac and the system tools the application can use
 ./ads-systweak doctor
+
+# Read-only native diagnostics (or use the Mac Diagnostics tab)
+./ads-systweak native
+./ads-systweak native power --json
 
 # Inspect available tweaks and one tweak's status
 ./ads-systweak list

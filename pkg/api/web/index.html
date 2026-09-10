@@ -19,6 +19,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
                     Built-in Tweaks
                 </button>
+                <button class="nav-item" data-tab="native">Mac Diagnostics</button>
                 <button class="nav-item" data-tab="wizard">Tweak Wizard</button>
                 <button class="nav-item danger-nav" data-tab="danger">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -94,6 +95,18 @@
                     <button class="btn primary" id="wizard-stage" disabled>Stage selected recommendations</button>
                     <button class="btn" id="wizard-apply" disabled>Review and apply staged recommendations</button>
                     <button class="btn" id="wizard-stop-apply" disabled>Stop after current change</button>
+                </div>
+            </section>
+
+            <section id="native-tab" class="tab-pane">
+                <header class="page-header"><div><h2>Mac Diagnostics</h2><p>Read-only framework and system-tool checks. Each result states its scope and access limits.</p></div></header>
+                <div class="wizard-form">
+                    <label for="native-section">Diagnostic</label><select id="native-section"></select>
+                    <button class="btn primary" id="native-scan" disabled>Scan</button>
+                    <button class="btn" id="native-cancel" disabled>Cancel</button>
+                    <progress id="native-progress" hidden aria-label="Native diagnostic progress"></progress>
+                    <p id="native-status" role="status" aria-live="polite">Choose a diagnostic to scan. No settings are changed.</p>
+                    <div id="native-results"></div>
                 </div>
             </section>
 
@@ -304,5 +317,6 @@
     <script src="view-utils.js"></script>
     <script src="app.js"></script>
     <script src="wizard.js"></script>
+    <script src="native.js"></script>
 </body>
 </html>

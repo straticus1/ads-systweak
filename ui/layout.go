@@ -32,6 +32,7 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 
 	tabs := container.NewAppTabs()
 	tabs.SetTabLocation(container.TabLocationLeading)
+	tabs.Append(container.NewTabItem("Mac Diagnostics", buildNativeTab()))
 	tabs.Append(container.NewTabItem("Tweak Wizard", buildWizardTab(win, cfg)))
 
 	// Built-in Tweaks Tab (organized by category)

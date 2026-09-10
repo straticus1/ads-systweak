@@ -10,6 +10,7 @@ The web interface has these read-only inventories:
 | TCPView | TCP/UDP sockets, process, endpoints, state | Other users' sockets may be inaccessible; live polling does not overlap |
 | Process Explorer | CPU/memory, command lines, files, dylibs, sockets, pipes, environment | Access depends on process ownership and macOS permissions; values may be sensitive |
 | Reliability | Crash, hang, panic, spin and wakeup report files, newest 200 results | File inventory, not Unified Logging; modern report content is only summarized |
+| Mac Diagnostics | Public macOS frameworks and read-only snapshot/backup tools | See [native diagnostics](NATIVE-DIAGNOSTICS.md) for per-API scopes and entitlement requirements |
 | Tweak Wizard | Relevant Low-risk preference states selected from profile answers | Curated preference suggestions, not a benchmark or exhaustive performance diagnosis |
 
 The wizard is available in both native and web interfaces. Choose general,

@@ -49,17 +49,21 @@ external validation or credentials.
 
 ## macOS-native capabilities
 
-- [ ] Use `SMAppService` for modern login-item, agent, and daemon inventory instead of
-  treating launchd files as the complete source of truth.
-- [ ] Add read-only Endpoint Security diagnostics when the required entitlement is
-  available; keep the core app useful without private entitlements.
-- [ ] Add NetworkExtension status and configuration diagnostics through public APIs.
-- [ ] Add Unified Logging queries via `OSLogStore` for tweak-related failures.
-- [ ] Add Disk Arbitration inventory and safe mount-policy diagnostics.
-- [ ] Add APFS snapshot and Time Machine status views with explicit read-only modes.
-- [ ] Add energy, thermal, battery-health, and power assertions diagnostics using
-  supported frameworks and tools.
-- [ ] Add privacy-permission visibility (TCC-facing guidance only; never bypass TCC).
+- [x] Add `SMAppService` status for this app and bundled helpers. Keep the legacy
+  inventory explicitly scoped; Apple does not expose all apps through this API.
+- [x] Add Endpoint Security entitlement/client readiness diagnostics with no events.
+- [ ] Validate Endpoint Security on a provisioned build; event subscriptions remain
+  separate work requiring a clear diagnostic use case.
+- [x] Add app-owned Personal VPN/packet-tunnel status through NetworkExtension.
+- [ ] Validate successful VPN queries with signed entitlements and app-owned fixtures.
+- [x] Add bounded `OSLogStore` error/fault metadata queries for system-tool failures.
+- [x] Add Disk Arbitration descriptions and mounted-volume policy flags.
+- [x] Add read-only startup APFS snapshots and Time Machine activity views.
+- [x] Add IOKit power sources, reported battery health, thermal/low-power state and
+  power assertion diagnostics.
+- [x] Add non-prompting privacy preflight checks and TCC-facing guidance.
+- [ ] Validate native diagnostics on Tahoe and Apple silicon, plus packaged-app
+  service status and VoiceOver behavior. See docs/NATIVE-DIAGNOSTICS.md.
 - [ ] Add a sandboxed custom-tweak format with schema validation, signed community
   catalogs, explicit capabilities, and no arbitrary shell execution.
 

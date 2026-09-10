@@ -56,6 +56,8 @@ func buildHandler(expectedOrigin, token string) (http.Handler, error) {
 		return nil, err
 	}
 	mux.Handle("/", http.FileServer(http.FS(subFS)))
+	mux.HandleFunc("GET /api/native", handleNativeSections)
+	mux.HandleFunc("POST /api/native/{id}", handleNativeDiagnostic)
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
