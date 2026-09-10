@@ -19,6 +19,9 @@ Current scan coverage and limitations are in [docs/SCANS-AND-WIZARD.md](docs/SCA
 Unchecked items below remain work; hardware, signing and entitlement tasks require
 external validation or credentials.
 
+Recovery, activity logging and config transfer are documented in
+[docs/RECOVERY.md](docs/RECOVERY.md), including the remaining validation limits.
+
 ## Release blockers
 
 - [ ] Exercise every mutating tweak in disposable macOS VMs, recording expected
@@ -35,8 +38,8 @@ external validation or credentials.
 ## Safety and correctness
 
 - [ ] Add VM integration tests that verify actual state before and after rollback.
-- [ ] Add an in-app receipt inspector/export flow without exposing unrelated values.
-- [ ] Add a “restore all” preview showing exactly which receipts are actionable.
+- [x] Add an in-app receipt inspector/export flow without exposing unrelated values.
+- [x] Add a “restore all” preview showing exactly which receipts are actionable.
 - [ ] Replace remaining legacy privileged command strings with narrowly typed helpers.
 - [x] Attach provenance, version/architecture boundaries, and scoped test evidence
   to every registry entry; expose metadata in CLI and visual interfaces.
@@ -45,7 +48,7 @@ external validation or credentials.
 - [x] Bound shared command execution, diagnostics, wizard scans and staging; add
   cancellation for scans and native plan checks. See docs/SCANS-AND-WIZARD.md.
 - [ ] Extend cancellation to remaining legacy standalone command flows.
-- [ ] Add structured, redacted audit logs for plans and command outcomes.
+- [x] Add structured, redacted audit logs for plans and command outcomes.
 
 ## macOS-native capabilities
 
@@ -72,7 +75,7 @@ external validation or credentials.
 - [ ] Search and filter by category, risk, support state, restart requirement, and
   last-tested macOS version.
 - [ ] Show probe errors and remediation inline rather than only in dialogs or CLI text.
-- [ ] Add config import/export with validation, diff preview, and secret-safe output.
+- [x] Add config import/export with validation, diff preview, and secret-safe output.
 - [ ] Add shell completion and machine-readable JSON output for automation.
 - [x] Add progress and cancellation for native plan checks, progress and stop after
   the current change for execution, and scan/cancel/review flows in both wizards.

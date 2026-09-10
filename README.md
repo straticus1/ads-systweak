@@ -21,6 +21,7 @@ a scriptable CLI, staged plans, risk labels, and rollback receipts.
 - Offers a local web UI protected by same-origin and CSRF checks.
 - Provides read-only [Mac Diagnostics](docs/NATIVE-DIAGNOSTICS.md) for power, disks,
   snapshots, app services/VPNs, log errors and privacy/entitlement readiness.
+- Adds [receipt inspection, restore previews, redacted activity and config transfer](docs/RECOVERY.md).
 - Keeps analytics disabled unless `ADS_ANALYTICS_ENABLED=true` is explicitly set.
 
 Examples include showing hidden files, Finder path/status bars, Safari's developer
@@ -39,7 +40,7 @@ cd ads-systweak
 go build -o ads-systweak .
 
 # Native GUI
-./ads-systweak
+./ads-systweak gui
 
 # Local web UI
 ./ads-systweak web
