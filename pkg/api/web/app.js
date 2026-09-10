@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const h = ADSView.escapeHTML;
     let csrfTokenPromise = null;
 
     async function csrfToken() {
@@ -21,6 +22,29 @@ document.addEventListener('DOMContentLoaded', () => {
             options = { ...options, headers };
         }
         return fetch(url, options);
+    }
+
+    const pendingLoads = new Map();
+    async function loadJSON(url, section, options = {}) {
+        const pane = document.getElementById(section);
+        let status = pane?.querySelector('.scan-feedback');
+        if (pane && !status) {
+            status = document.createElement('div'); status.className = 'scan-feedback';
+            status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+            pane.querySelector('header')?.after(status);
+        }
+        const count = (pendingLoads.get(section) || 0) + 1; pendingLoads.set(section, count);
+        pane?.setAttribute('aria-busy', 'true');
+        if (status) { status.replaceChildren(); const bar = document.createElement('progress'); bar.setAttribute('aria-label', 'Loading scan results'); status.append(bar, document.createTextNode(' Scanning…')); }
+        try {
+            const res = await fetch(url, options);
+            if (!res.ok) throw new Error(await res.text());
+            const data = await res.json();
+            const warnings = JSON.parse(res.headers.get('X-ADS-Scan-Warnings') || '[]');
+            if (status) status.textContent = warnings.length ? 'Partial scan: ' + warnings.join(' · ') : 'Scan complete.';
+            return data;
+        } catch (error) { if (status) status.textContent = 'Scan failed: ' + error.message; throw error; }
+        finally { pendingLoads.set(section, pendingLoads.get(section) - 1); if (!pendingLoads.get(section)) pane?.setAttribute('aria-busy', 'false'); }
     }
 
     // Shared state for new tabs (declared early so tab-switch handler can reference them)
@@ -88,8 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function loadTweaks() {
         try {
-            const res = await fetch('/api/tweaks');
-            allTweaks = await res.json();
+            allTweaks = await loadJSON('/api/tweaks', 'tweaks-tab');
             renderTweaks(allTweaks);
         } catch (e) {
             console.error(e);
@@ -104,21 +127,21 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'tweak-card';
             card.innerHTML = `
                 <div class="tweak-header">
-                    <div class="tweak-title">${t.name}</div>
+                    <div class="tweak-title">${h(t.name)}</div>
                     <div class="tweak-tags">
-                        <span class="tweak-category">${t.category}</span>
-                        <span class="risk-badge risk-${t.riskLevel}">${t.riskLevel} Risk</span>
+                        <span class="tweak-category">${h(t.category)}</span>
+                        <span class="risk-badge risk-${h(t.riskLevel)}">${h(t.riskLevel)} Risk</span>
                     </div>
                 </div>
-                <div class="tweak-desc">${t.description}</div>
+                <div class="tweak-desc">${h(t.description)}</div>
                 <label class="switch">
-                    <input type="checkbox" id="chk-${t.id}" ${t.applied ? 'checked' : ''}>
+                    <input type="checkbox" id="chk-${h(t.id)}" ${t.applied ? 'checked' : ''}>
                     <span class="slider"></span>
                     <span class="status-lbl">${t.applied ? 'Enabled' : 'Disabled'}</span>
                 </label>
             `;
             
-            const checkbox = card.querySelector(`#chk-${t.id}`);
+            const checkbox = card.querySelector('input[type=checkbox]');
             const lbl = card.querySelector('.status-lbl');
             const compatible = document.createElement('p');
             compatible.className = 'tweak-compatibility';
@@ -177,14 +200,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         lockDangerZone();
                     }
                     if (!res.ok) throw new Error(await res.text());
-                    lbl.textContent = e.target.checked ? 'Enabled' : 'Disabled';
+                    const [observed] = await res.json();
+                    Object.assign(t, observed);
+                    checkbox.checked = t.applied;
+                    lbl.textContent = ['applied','off'].includes(t.state) ? (t.applied ? 'Enabled' : 'Disabled') : t.state;
                     showToast(`Tweak ${e.target.checked ? 'Applied' : 'Reverted'} successfully`);
                 } catch (err) {
                     showToast(`Failed: ${err.message}`);
                     e.target.checked = !e.target.checked; // undo UI
                     lbl.textContent = e.target.checked ? 'Enabled' : 'Disabled';
                 } finally {
-                    checkbox.disabled = false;
+                    checkbox.disabled = !['applied','off'].includes(t.state);
                 }
             });
 
@@ -251,6 +277,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let domainsList = [];
     let currentDomain = '';
     let currentKeys = {};
+    let domainGeneration = 0;
+    let detailGeneration = 0;
+    let tcpLoading = false;
 
     const domainListEl = document.getElementById('domain-list');
     const domainSearch = document.getElementById('domain-search');
@@ -291,8 +320,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function loadDomains() {
         try {
-            const res = await fetch('/api/defaults/domains');
-            domainsList = await res.json();
+            domainsList = await loadJSON('/api/defaults/domains', 'defaults-tab');
             renderDomains(domainsList);
         } catch (e) {
             domainListEl.innerHTML = '<li style="color:red">Failed to load</li>';
@@ -321,7 +349,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     async function loadDomainKeys(domain) {
+        const generation = ++domainGeneration;
         currentDomain = domain;
+        currentKeys = {};
         domainHeader.textContent = domain;
         btnAddKey.disabled = false;
         keySearch.disabled = false;
@@ -331,9 +361,12 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const res = await fetch(`/api/defaults/domain/${encodeURIComponent(domain)}`);
             if (!res.ok) throw new Error("Failed to load");
-            currentKeys = await res.json();
+            const keys = await res.json();
+            if (generation !== domainGeneration) return;
+            currentKeys = keys;
             renderKeys(currentKeys);
         } catch (e) {
+            if (generation !== domainGeneration) return;
             keysTableBody.innerHTML = `<tr><td colspan="4" style="color:red">Failed to load keys or domain is empty</td></tr>`;
             currentKeys = {};
         }
@@ -372,12 +405,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             tr.innerHTML = `
-                <td style="font-weight:500">${key}</td>
-                <td><span class="code-val">${type}</span></td>
-                <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${displayVal}</td>
+                <td style="font-weight:500">${h(key)}</td>
+                <td><span class="code-val">${h(type)}</span></td>
+                <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(displayVal)}</td>
                 <td>
-                    <button class="btn edit-text" data-key="${key}" data-type="${type}" data-val='${JSON.stringify(val)}'>Edit</button>
-                    <button class="btn danger-text" data-key="${key}">Delete</button>
+                    <button class="btn edit-text" data-key="${h(key)}" data-type="${h(type)}" data-val='${h(JSON.stringify(val))}'>Edit</button>
+                    <button class="btn danger-text" data-key="${h(key)}">Delete</button>
                 </td>
             `;
             keysTableBody.appendChild(tr);
@@ -448,10 +481,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!key) return showToast('Key is required');
 
-        let val = rawVal;
-        if (type === 'bool') val = (rawVal.toLowerCase() === 'true' || rawVal === '1');
-        if (type === 'int') val = parseInt(rawVal, 10);
-        if (type === 'float') val = parseFloat(rawVal);
+        let val;
+        try { val = ADSView.scalar(type, rawVal); } catch (error) { return showToast(error.message); }
+        const saveDomain = modalDomain.value;
 
         btnModalSave.disabled = true;
         btnModalSave.textContent = 'Saving...';
@@ -461,7 +493,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    domain: currentDomain,
+                    domain: saveDomain,
                     key: key,
                     type: type,
                     value: val
@@ -472,7 +504,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             showToast('Key saved successfully');
             modal.classList.remove('active');
-            loadDomainKeys(currentDomain);
+            if (currentDomain === saveDomain) loadDomainKeys(saveDomain);
         } catch (e) {
             showToast(`Error: ${e.message}`);
         } finally {
@@ -482,6 +514,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Start
+    window.ADS = {apiFetch, showToast, loadTweaks};
     loadTweaks();
 
     // --- AUTORUNS ---
@@ -489,8 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tbody = document.querySelector('#autoruns-table tbody');
         tbody.innerHTML = '<tr class="empty-state"><td colspan="6">Loading...</td></tr>';
         try {
-            const res = await fetch('/api/autoruns');
-            autorunsData = await res.json();
+            autorunsData = await loadJSON('/api/autoruns', 'autoruns-tab');
             renderAutoruns(autorunsData);
         } catch(e) { tbody.innerHTML = '<tr class="empty-state"><td colspan="6">Failed to load</td></tr>'; }
     }
@@ -507,10 +539,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const typeColor = { LaunchAgent:'#007aff', LaunchDaemon:'#ff9f0a', LoginItem:'#34c759', CronJob:'#af52de', KernelExtension:'#ff3b30' };
             const color = typeColor[item.type] || '#8a8a93';
             tr.innerHTML = `
-                <td><span style="color:${color};font-size:11px;font-weight:600;background:${color}1a;padding:2px 6px;border-radius:4px">${item.type}</span></td>
-                <td style="font-family:monospace;font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${item.label}">${item.label}</td>
-                <td style="font-family:monospace;font-size:12px;color:var(--text-secondary);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${item.program}">${item.program || '—'}</td>
-                <td style="font-size:12px;color:var(--text-secondary)">${item.source || '—'}</td>
+                <td><span style="color:${color};font-size:11px;font-weight:600;background:${color}1a;padding:2px 6px;border-radius:4px">${h(item.type)}</span></td>
+                <td style="font-family:monospace;font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(item.label)}">${h(item.label)}</td>
+                <td style="font-family:monospace;font-size:12px;color:var(--text-secondary);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(item.program)}">${h(item.program || '—')}</td>
+                <td style="font-size:12px;color:var(--text-secondary)">${h(item.source || '—')}</td>
                 <td style="font-size:12px">${item.runAtLoad ? '<span style="color:#34c759">Yes</span>' : '<span style="color:var(--text-secondary)">No</span>'}</td>
                 <td>${item.readOnly ? '<span style="font-size:12px;color:var(--text-secondary)">System</span>' :
                     `<button class="btn ${item.enabled ? 'danger-text' : 'edit-text'} autorun-toggle" data-label="${encodeURIComponent(item.label)}" data-enabled="${item.enabled}" style="font-size:12px;padding:3px 10px">${item.enabled ? 'Disable' : 'Enable'}</button>`
@@ -537,9 +569,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- TCPVIEW ---
     async function loadTCPView() {
+        if (tcpLoading) return;
+        tcpLoading = true;
         try {
-            const res = await fetch('/api/tcpview');
-            const sockets = await res.json();
+            const sockets = await loadJSON('/api/tcpview', 'tcpview-tab');
             const tbody = document.querySelector('#tcpview-table tbody');
             if (!sockets || sockets.length === 0) {
                 tbody.innerHTML = '<tr class="empty-state"><td colspan="7">No sockets found</td></tr>';
@@ -551,21 +584,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 const tr = document.createElement('tr');
                 const color = stateColor[s.state] || '#8a8a93';
                 tr.innerHTML = `
-                    <td style="font-family:monospace;font-size:12px">${s.pid}</td>
-                    <td style="font-weight:500">${s.processName}</td>
-                    <td><span style="font-size:11px;color:#007aff;background:rgba(0,122,255,0.1);padding:2px 6px;border-radius:4px;font-family:monospace">${s.protocol}</span></td>
-                    <td style="font-family:monospace;font-size:12px">${s.localAddr}</td>
-                    <td style="font-family:monospace;font-size:12px;color:var(--text-secondary)">${s.remoteAddr || '—'}</td>
-                    <td><span style="font-size:11px;color:${color};background:${color}1a;padding:2px 6px;border-radius:4px;font-weight:600">${s.state || '—'}</span></td>
-                    <td style="font-size:12px;color:var(--text-secondary)">${s.user}</td>
+                    <td style="font-family:monospace;font-size:12px">${h(s.pid)}</td>
+                    <td style="font-weight:500">${h(s.processName)}</td>
+                    <td><span style="font-size:11px;color:#007aff;background:rgba(0,122,255,0.1);padding:2px 6px;border-radius:4px;font-family:monospace">${h(s.protocol)}</span></td>
+                    <td style="font-family:monospace;font-size:12px">${h(s.localAddr)}</td>
+                    <td style="font-family:monospace;font-size:12px;color:var(--text-secondary)">${h(s.remoteAddr || '—')}</td>
+                    <td><span style="font-size:11px;color:${color};background:${color}1a;padding:2px 6px;border-radius:4px;font-weight:600">${h(s.state || '—')}</span></td>
+                    <td style="font-size:12px;color:var(--text-secondary)">${h(s.user)}</td>
                 `;
                 tbody.appendChild(tr);
             });
             document.getElementById('tcpview-status').textContent = `${sockets.length} sockets · ${new Date().toLocaleTimeString()}`;
-        } catch(e) { document.querySelector('#tcpview-table tbody').innerHTML = '<tr class="empty-state"><td colspan="7">Failed to load</td></tr>'; }
+        } catch(e) { document.querySelector('#tcpview-table tbody').innerHTML = '<tr class="empty-state"><td colspan="7">Failed to load</td></tr>'; } finally { tcpLoading = false; }
     }
 
     tcpLiveToggle.addEventListener('change', () => {
+        clearInterval(tcpLiveInterval); tcpLiveInterval = null;
         if (tcpLiveToggle.checked) {
             tcpLiveInterval = setInterval(loadTCPView, 3000);
         } else {
@@ -578,8 +612,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tbody = document.querySelector('#proc-table tbody');
         tbody.innerHTML = '<tr class="empty-state"><td colspan="7">Loading...</td></tr>';
         try {
-            const res = await fetch('/api/processes');
-            allProcesses = await res.json();
+            allProcesses = await loadJSON('/api/processes', 'procexp-tab');
             renderProcesses(allProcesses);
         } catch(e) { tbody.innerHTML = '<tr class="empty-state"><td colspan="7">Failed to load</td></tr>'; }
     }
@@ -597,13 +630,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const cpuColor = p.cpu > 50 ? '#ff3b30' : p.cpu > 20 ? '#ff9f0a' : 'inherit';
             const cmd = p.command || p.name || '';
             tr.innerHTML = `
-                <td style="font-family:monospace;font-size:12px">${p.pid}</td>
-                <td style="font-weight:500">${p.name}</td>
-                <td style="font-size:12px;color:var(--text-secondary)">${p.user}</td>
+                <td style="font-family:monospace;font-size:12px">${h(p.pid)}</td>
+                <td style="font-weight:500">${h(p.name)}</td>
+                <td style="font-size:12px;color:var(--text-secondary)">${h(p.user)}</td>
                 <td style="font-family:monospace;font-size:12px;color:${cpuColor}">${(p.cpu||0).toFixed(1)}%</td>
                 <td style="font-family:monospace;font-size:12px">${(p.mem||0).toFixed(1)}%</td>
-                <td style="font-family:monospace;font-size:12px;color:var(--text-secondary)">${p.state||'?'}</td>
-                <td style="font-size:12px;color:var(--text-secondary);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${cmd}">${cmd}</td>
+                <td style="font-family:monospace;font-size:12px;color:var(--text-secondary)">${h(p.state||'?')}</td>
+                <td style="font-size:12px;color:var(--text-secondary);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(cmd)}">${h(cmd)}</td>
             `;
             tr.addEventListener('click', () => showProcessDetail(p));
             tbody.appendChild(tr);
@@ -616,28 +649,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     async function showProcessDetail(p) {
+        const generation = ++detailGeneration;
         const panel = document.getElementById('proc-detail-panel');
         document.getElementById('proc-detail-title').textContent = `${p.name} (PID ${p.pid})`;
         document.getElementById('proc-detail-content').innerHTML = '<div style="color:var(--text-secondary)">Loading...</div>';
         panel.style.display = 'block';
         try {
-            const res = await fetch(`/api/processes/${p.pid}`);
-            const detail = await res.json();
+            const detail = await loadJSON(`/api/processes/${encodeURIComponent(p.pid)}`, 'procexp-tab');
+            if (generation !== detailGeneration) return;
             const section = (title, items) => items && items.length > 0
-                ? `<div style="margin-bottom:16px"><div style="font-weight:600;margin-bottom:6px;color:var(--text-primary)">${title} <span style="font-size:11px;color:var(--text-secondary)">(${items.length})</span></div>${items.slice(0,50).map(f=>`<div style="font-family:monospace;font-size:11px;color:var(--text-secondary);word-break:break-all;margin-bottom:2px">${f}</div>`).join('')}${items.length>50?`<div style="font-size:11px;color:var(--text-secondary)">...+${items.length-50} more</div>`:''}</div>`
+                ? `<div style="margin-bottom:16px"><div style="font-weight:600;margin-bottom:6px;color:var(--text-primary)">${title} <span style="font-size:11px;color:var(--text-secondary)">(${items.length})</span></div>${items.slice(0,50).map(f=>`<div style="font-family:monospace;font-size:11px;color:var(--text-secondary);word-break:break-all;margin-bottom:2px">${h(f)}</div>`).join('')}${items.length>50?`<div style="font-size:11px;color:var(--text-secondary)">...+${items.length-50} more</div>`:''}</div>`
                 : '';
             document.getElementById('proc-detail-content').innerHTML =
                 section('Open Files', detail.openFiles) +
                 section('Dylibs', detail.dylibs) +
                 section('Sockets', detail.sockets) +
-                section('Environment', detail.envVars) ||
+                section('Environment', detail.envVars) + section('Scan warnings', detail.warnings) ||
                 '<div style="color:var(--text-secondary)">No additional details available (may require elevated permissions)</div>';
         } catch(e) {
+            if (generation !== detailGeneration) return;
             document.getElementById('proc-detail-content').innerHTML = '<div style="color:var(--danger)">Failed to load details</div>';
         }
     }
 
     document.getElementById('btn-proc-detail-close').addEventListener('click', () => {
+        detailGeneration++;
         document.getElementById('proc-detail-panel').style.display = 'none';
     });
     document.getElementById('btn-proc-refresh').addEventListener('click', loadProcesses);
@@ -647,8 +683,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tbody = document.querySelector('#reliability-table tbody');
         tbody.innerHTML = '<tr class="empty-state"><td colspan="6">Loading...</td></tr>';
         try {
-            const res = await fetch('/api/reliability');
-            const events = await res.json();
+            const events = await loadJSON('/api/reliability', 'reliability-tab');
             if (!events || events.length === 0) {
                 tbody.innerHTML = '<tr class="empty-state"><td colspan="6">No crash/hang reports found</td></tr>';
                 return;
@@ -662,11 +697,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const ts = ev.timestamp ? new Date(ev.timestamp).toLocaleString() : '—';
                 tr.innerHTML = `
                     <td style="font-size:12px;color:var(--text-secondary);white-space:nowrap">${ts}</td>
-                    <td><span style="font-size:11px;color:${color};background:${color}1a;padding:2px 6px;border-radius:4px;font-weight:600">${ev.type}</span></td>
-                    <td style="font-weight:500">${ev.appName}</td>
-                    <td style="font-size:12px;color:var(--text-secondary)">${ev.version||'—'}</td>
-                    <td style="font-size:12px;color:var(--text-secondary)">${ev.os||'—'}</td>
-                    <td style="font-size:12px;color:var(--text-secondary);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${ev.summary||''}">${ev.summary||'—'}</td>
+                    <td><span style="font-size:11px;color:${color};background:${color}1a;padding:2px 6px;border-radius:4px;font-weight:600">${h(ev.type)}</span></td>
+                    <td style="font-weight:500">${h(ev.appName)}</td>
+                    <td style="font-size:12px;color:var(--text-secondary)">${h(ev.version||'—')}</td>
+                    <td style="font-size:12px;color:var(--text-secondary)">${h(ev.os||'—')}</td>
+                    <td style="font-size:12px;color:var(--text-secondary);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(ev.summary||'')}">${h(ev.summary||'—')}</td>
                 `;
                 tr.addEventListener('click', () => {
                     document.getElementById('reliability-detail-title').textContent = `${ev.appName} — ${ev.type} at ${ts}`;

@@ -33,6 +33,8 @@ jobs:
           go vet ./...
           go build ./...
           node --check pkg/api/web/app.js
+          node --check pkg/api/web/wizard.js
+          node --test pkg/api/web/view-utils.test.cjs
       - name: Check catalog documentation
         run: |
           go run . catalog --os 26.6.2 --arch arm64 --json > catalog.json

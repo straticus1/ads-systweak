@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -21,18 +22,21 @@ type TweakInfo struct {
 }
 
 func handleGetTweaks(w http.ResponseWriter, r *http.Request) {
-	writeTweakList(w, tweaks.VisibleTweaks(tweaks.Registry, false))
+	writeTweakList(r.Context(), w, tweaks.VisibleTweaks(tweaks.Registry, false))
 }
 
 func handleGetDangerousTweaks(w http.ResponseWriter, r *http.Request) {
-	writeTweakList(w, tweaks.DangerousTweaks(tweaks.Registry))
+	writeTweakList(r.Context(), w, tweaks.DangerousTweaks(tweaks.Registry))
 }
 
-func writeTweakList(w http.ResponseWriter, registry []tweaks.Tweak) {
+func writeTweakList(ctx context.Context, w http.ResponseWriter, registry []tweaks.Tweak) {
 	list := make([]TweakInfo, 0, len(registry))
 	platform, platformErr := tweaks.CurrentPlatform()
 	for _, tw := range registry {
-		probe := tw.Probe()
+		if ctx.Err() != nil {
+			return
+		}
+		probe := tweaks.ProbeContext(ctx, tw)
 		errorText := ""
 		if probe.Err != nil {
 			errorText = probe.Err.Error()
@@ -63,7 +67,7 @@ func handleApplyTweak(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	for _, tw := range tweaks.Registry {
 		if tw.ID() == id {
-			probe := tw.Probe()
+			probe := tweaks.ProbeContext(r.Context(), tw)
 			if probe.State != tweaks.ProbeApplied && probe.State != tweaks.ProbeOff {
 				http.Error(w, "Cannot mutate tweak with state "+string(probe.State)+": "+probeError(probe), http.StatusConflict)
 				return
@@ -73,7 +77,7 @@ func handleApplyTweak(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			w.WriteHeader(http.StatusOK)
+			writeTweakList(r.Context(), w, []tweaks.Tweak{tw})
 			return
 		}
 	}
@@ -84,7 +88,7 @@ func handleRevertTweak(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	for _, tw := range tweaks.Registry {
 		if tw.ID() == id {
-			probe := tw.Probe()
+			probe := tweaks.ProbeContext(r.Context(), tw)
 			if probe.State != tweaks.ProbeApplied && probe.State != tweaks.ProbeOff {
 				http.Error(w, "Cannot mutate tweak with state "+string(probe.State)+": "+probeError(probe), http.StatusConflict)
 				return
@@ -94,7 +98,7 @@ func handleRevertTweak(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			w.WriteHeader(http.StatusOK)
+			writeTweakList(r.Context(), w, []tweaks.Tweak{tw})
 			return
 		}
 	}

@@ -19,6 +19,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
                     Built-in Tweaks
                 </button>
+                <button class="nav-item" data-tab="wizard">Tweak Wizard</button>
                 <button class="nav-item danger-nav" data-tab="danger">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     Danger Zone
@@ -64,6 +65,35 @@
                     <div id="tweaks-list" class="tweaks-grid">
                         <!-- Rendered via JS -->
                     </div>
+                </div>
+            </section>
+
+            <section id="wizard-tab" class="tab-pane">
+                <header class="page-header"><div><h2>Tweak Wizard</h2><p>Recommendations for how you use this Mac.</p></div></header>
+                <div class="scroll-container wizard-content">
+                    <form id="wizard-form" class="wizard-form">
+                        <h3>1. Tell us about this Mac</h3>
+                        <label>What is your main use?
+                            <select id="wizard-user"><option value="general">Everyday use</option><option value="developer">Software development</option><option value="creative">Creative work</option><option value="office">Office and documents</option></select>
+                        </label>
+                        <label>What would you most like to improve?
+                            <select id="wizard-priority"><option value="navigation">Finding and navigating files</option><option value="responsiveness">Interface responsiveness</option><option value="focus">Focus and less clutter</option></select>
+                        </label>
+                        <label><input id="wizard-trackpad" type="checkbox"> I use a trackpad</label>
+                        <label><input id="wizard-network" type="checkbox"> I work with network file shares</label>
+                        <p>The scan reads relevant settings. It does not change preferences or claim a hardware speedup.</p>
+                        <button class="btn primary" id="wizard-scan" type="submit">Scan for enhancements</button>
+                        <button class="btn" id="wizard-cancel" type="button" disabled>Cancel scan</button>
+                    </form>
+                    <h3>2. Review recommendations</h3>
+                    <progress id="wizard-progress" max="1" value="0" aria-label="Recommendation scan progress"></progress>
+                    <p id="wizard-status" role="status" aria-live="polite">Answer the questions to start.</p>
+                    <div id="wizard-results"></div>
+                    <h3>3. Choose what to change</h3>
+                    <p>Review the selected preferences and activation notes. Unverified macOS behavior is labeled on each result.</p>
+                    <button class="btn primary" id="wizard-stage" disabled>Stage selected recommendations</button>
+                    <button class="btn" id="wizard-apply" disabled>Review and apply staged recommendations</button>
+                    <button class="btn" id="wizard-stop-apply" disabled>Stop after current change</button>
                 </div>
             </section>
 
@@ -271,6 +301,8 @@
 
     <div id="toast" class="toast">Action completed</div>
 
+    <script src="view-utils.js"></script>
     <script src="app.js"></script>
+    <script src="wizard.js"></script>
 </body>
 </html>

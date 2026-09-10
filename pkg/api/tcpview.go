@@ -1,7 +1,10 @@
 package api
 
 import (
+	"ads-systweak/pkg/execx"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os/exec"
@@ -25,15 +28,16 @@ type SocketEntry struct {
 func HandleGetTCPView(w http.ResponseWriter, r *http.Request) {
 	seen := make(map[string]bool)
 	var entries []SocketEntry
+	var warnings []string
 
 	for _, proto := range []string{"TCP", "UDP"} {
-		parsed, err := runLsof(proto)
+		parsed, err := runLsof(r.Context(), proto)
 		if err != nil {
-			// lsof unavailable or failed — skip this protocol
+			warnings = append(warnings, proto+": "+err.Error())
 			continue
 		}
 		for _, e := range parsed {
-			key := fmt.Sprintf("%d:%s:%s", e.PID, e.LocalAddr, e.RemoteAddr)
+			key := fmt.Sprintf("%d:%s:%s:%s", e.PID, e.Protocol, e.LocalAddr, e.RemoteAddr)
 			if seen[key] {
 				continue
 			}
@@ -53,25 +57,29 @@ func HandleGetTCPView(w http.ResponseWriter, r *http.Request) {
 		return entries[i].LocalAddr < entries[j].LocalAddr
 	})
 
+	scanWarnings(w, warnings)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(entries)
 }
 
 // runLsof runs lsof for the given protocol ("TCP" or "UDP") and parses results.
-func runLsof(proto string) ([]SocketEntry, error) {
-	cmd := exec.Command("lsof", "-i", proto, "-n", "-P")
-	out, err := cmd.Output()
+func runLsof(ctx context.Context, proto string) ([]SocketEntry, error) {
+	out, err := diagnosticCommand(ctx, "/usr/sbin/lsof", "-i", proto, "-n", "-P")
 	if err != nil {
-		// lsof exits non-zero when it finds nothing; treat any exec error as empty
-		if _, ok := err.(*exec.ExitError); !ok {
+		var commandErr *execx.CommandError
+		var exitErr *exec.ExitError
+		// lsof exit 1 with no output or diagnostic means no matching sockets.
+		if !(errors.As(err, &commandErr) && errors.As(err, &exitErr) && exitErr.ExitCode() == 1 && commandErr.Stderr == "" && out == "") {
 			return nil, err
 		}
 	}
-
+	return parseSocketOutput(out, proto), nil
+}
+func parseSocketOutput(out, proto string) []SocketEntry {
 	var entries []SocketEntry
 	lines := strings.Split(string(out), "\n")
 	if len(lines) <= 1 {
-		return entries, nil
+		return entries
 	}
 
 	// Skip header line
@@ -124,7 +132,7 @@ func runLsof(proto string) ([]SocketEntry, error) {
 		})
 	}
 
-	return entries, nil
+	return entries
 }
 
 // parseName parses an lsof NAME field such as:

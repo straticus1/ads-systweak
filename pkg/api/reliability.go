@@ -37,11 +37,14 @@ func HandleGetReliability(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var events []ReliabilityEvent
+	var warnings []string
 
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
-			// Directory missing or inaccessible — skip silently.
+			if !os.IsNotExist(err) {
+				warnings = append(warnings, "Cannot read "+dir+": "+err.Error())
+			}
 			continue
 		}
 
@@ -91,6 +94,7 @@ func HandleGetReliability(w http.ResponseWriter, r *http.Request) {
 		events = []ReliabilityEvent{}
 	}
 
+	scanWarnings(w, warnings)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(events)
 }

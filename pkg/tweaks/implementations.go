@@ -1,6 +1,7 @@
 package tweaks
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"strconv"
@@ -43,12 +44,14 @@ func (d *DefaultsTweak) IsApplied() (bool, error) {
 	return result.Applied, result.Err
 }
 
-func (d *DefaultsTweak) Probe() ProbeResult {
+func (d *DefaultsTweak) Probe() ProbeResult { return d.ProbeContext(context.Background()) }
+
+func (d *DefaultsTweak) ProbeContext(ctx context.Context) ProbeResult {
 	args := []string{"read", d.domain, d.key}
 	if d.currentHost {
 		args = append([]string{"-currentHost"}, args...)
 	}
-	out, err := RunCommand("/usr/bin/defaults", args...)
+	out, err := RunCommandContext(ctx, "/usr/bin/defaults", args...)
 	if err != nil {
 		return classifyProbeError(err, true)
 	}

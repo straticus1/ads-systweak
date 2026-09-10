@@ -291,7 +291,7 @@ func RestoreAll() error {
 	}
 	var restoreErrors []error
 	for _, item := range entries {
-		if item.IsDir() || filepath.Ext(item.Name()) != ".json" {
+		if item.IsDir() || filepath.Ext(item.Name()) != ".json" || strings.HasPrefix(item.Name(), "command-") {
 			continue
 		}
 		data, readErr := os.ReadFile(filepath.Join(store.Dir, item.Name()))

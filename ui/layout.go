@@ -1,10 +1,13 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image/color"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"ads-systweak/pkg/analytics"
 	"ads-systweak/pkg/backup"
@@ -29,6 +32,7 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 
 	tabs := container.NewAppTabs()
 	tabs.SetTabLocation(container.TabLocationLeading)
+	tabs.Append(container.NewTabItem("Tweak Wizard", buildWizardTab(win, cfg)))
 
 	// Built-in Tweaks Tab (organized by category)
 	tweaksTab := buildTweaksTab(win, cfg, ordinaryTweaks)
@@ -75,11 +79,22 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 	var applyBtn *widget.Button
 	executePlan := func(plan []tweaks.PlanItem) {
 		applyBtn.Disable()
+		var stop atomic.Bool
+		progress := widget.NewProgressBar()
+		status := widget.NewLabel("Preparing changes…")
+		status.Wrapping = fyne.TextWrapWord
+		stopButton := widget.NewButton("Stop after current change", func() { stop.Store(true); status.SetText("Stopping after the current change…") })
+		progressDialog := dialog.NewCustomWithoutButtons("Applying staged changes", container.NewVBox(status, progress, stopButton), win)
+		progressDialog.Show()
 		go func() {
 			var errs []string
 			appliedCount := 0
-			for _, item := range plan {
+			for i, item := range plan {
+				if stop.Load() {
+					break
+				}
 				tw := item.Tweak
+				fyne.Do(func() { status.SetText(fmt.Sprintf("%d of %d: %s", i+1, len(plan), tw.Name())) })
 				var applyErr error
 				if item.Action == tweaks.PlanApply {
 					applyErr = tw.Apply()
@@ -91,20 +106,24 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 				} else {
 					appliedCount++
 				}
+				fyne.Do(func() { progress.SetValue(float64(i+1) / float64(len(plan))) })
 			}
 
 			fyne.Do(func() {
 				applyBtn.Enable()
+				progressDialog.Hide()
+				if stop.Load() {
+					dialog.ShowInformation("Plan stopped", fmt.Sprintf("Completed %d changes. Remaining changes stay staged.", appliedCount), win)
+				}
 				if len(errs) > 0 {
 					dialog.ShowError(errors.New(strings.Join(errs, "\n")), win)
-				} else {
+				} else if !stop.Load() {
 					dialog.ShowInformation("Success", fmt.Sprintf("Applied %d staged changes successfully.", appliedCount), win)
 				}
 			})
 		}()
 	}
-	applyBtn = widget.NewButtonWithIcon("Apply Staged Changes", nil, func() {
-		plan := tweaks.BuildPlan(tweaks.Registry, cfg.DesiredState)
+	reviewPlan := func(plan []tweaks.PlanItem) {
 		if len(plan) == 0 {
 			dialog.ShowInformation("No Changes", "The system already matches the staged state.", win)
 			return
@@ -133,6 +152,41 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 			}
 			executePlan(plan)
 		}, win)
+	}
+	applyBtn = widget.NewButtonWithIcon("Apply Staged Changes", nil, func() {
+		applyBtn.Disable()
+		desired := make(map[string]bool, len(cfg.DesiredState))
+		for id, value := range cfg.DesiredState {
+			desired[id] = value
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		progress := widget.NewProgressBar()
+		status := widget.NewLabel("Checking staged settings…")
+		preflight := dialog.NewCustom("Checking execution plan", "Cancel", container.NewVBox(status, progress), win)
+		preflight.SetOnClosed(cancel)
+		preflight.Show()
+		go func() {
+			defer cancel()
+			plan, err := tweaks.BuildPlanContext(ctx, tweaks.Registry, desired, func(done, total int) {
+				fyne.Do(func() {
+					status.SetText(fmt.Sprintf("Checked %d of %d settings", done, total))
+					if total > 0 {
+						progress.SetValue(float64(done) / float64(total))
+					}
+				})
+			})
+			fyne.Do(func() {
+				preflight.Hide()
+				applyBtn.Enable()
+				if err != nil {
+					if !errors.Is(err, context.Canceled) {
+						dialog.ShowError(err, win)
+					}
+					return
+				}
+				reviewPlan(plan)
+			})
+		}()
 	})
 	applyBtn.Importance = widget.HighImportance
 

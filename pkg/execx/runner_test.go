@@ -48,3 +48,12 @@ func TestAdministratorScriptEscapesAppleScriptString(t *testing.T) {
 		t.Fatalf("AdministratorScript() = %q, want %q", script, want)
 	}
 }
+
+func TestOSRunnerPreservesCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := (OSRunner{}).Run(ctx, "/bin/sleep", "10")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation lost: %v", err)
+	}
+}

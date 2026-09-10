@@ -194,11 +194,12 @@ func (c *CatalogTweak) check() error {
 	}
 	return nil
 }
-func (c *CatalogTweak) Probe() ProbeResult {
+func (c *CatalogTweak) Probe() ProbeResult { return c.ProbeContext(context.Background()) }
+func (c *CatalogTweak) ProbeContext(ctx context.Context) ProbeResult {
 	if err := c.check(); err != nil {
 		return ProbeResult{State: ProbeUnsupported, Err: err}
 	}
-	return c.Tweak.Probe()
+	return ProbeContext(ctx, c.Tweak)
 }
 func (c *CatalogTweak) IsApplied() (bool, error) { p := c.Probe(); return p.Applied, p.Err }
 func (c *CatalogTweak) Apply() error {
@@ -213,4 +214,17 @@ func (c *CatalogTweak) Revert() error {
 		return err
 	}
 	return c.Tweak.Revert()
+}
+
+// ProbeContext cancels context-aware probes without launching abandoned goroutines.
+func ProbeContext(ctx context.Context, t Tweak) ProbeResult {
+	if err := ctx.Err(); err != nil {
+		return ProbeResult{State: ProbeError, Err: err}
+	}
+	if probe, ok := t.(interface {
+		ProbeContext(context.Context) ProbeResult
+	}); ok {
+		return probe.ProbeContext(ctx)
+	}
+	return t.Probe()
 }

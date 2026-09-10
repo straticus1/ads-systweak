@@ -1,6 +1,7 @@
 package tweaks
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
@@ -58,5 +59,21 @@ func TestBuildPlanOmitsMatchingAndUnconfiguredTweaks(t *testing.T) {
 	plan := BuildPlan(registry, map[string]bool{"matching": true})
 	if len(plan) != 0 {
 		t.Fatalf("plan = %#v, want empty", plan)
+	}
+}
+
+func TestBuildPlanCancellationDiscardsPartialPlan(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	registry := []Tweak{stubTweak{id: "a", probe: ProbeResult{State: ProbeOff}}, stubTweak{id: "b", probe: ProbeResult{State: ProbeOff}}}
+	plan, err := BuildPlanContext(ctx, registry, map[string]bool{"a": true, "b": true}, func(done, total int) {
+		if total != 2 {
+			t.Errorf("total=%d", total)
+		}
+		if done == 1 {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) || len(plan) != 0 {
+		t.Fatalf("partial plan leaked: %v %v", plan, err)
 	}
 }

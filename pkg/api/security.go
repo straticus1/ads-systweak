@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 const (
@@ -22,6 +23,7 @@ func generateCSRFToken() (string, error) {
 }
 
 func mutationSecurity(expectedOrigin, token string, next http.Handler) http.Handler {
+	var mutationMu sync.Mutex
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -39,6 +41,13 @@ func mutationSecurity(expectedOrigin, token string, next http.Handler) http.Hand
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, maxMutationBody)
+		}
+		if isMutation(r.Method) && strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/wizard/scan" {
+			mutationMu.Lock()
+			defer mutationMu.Unlock()
+			if r.Context().Err() != nil {
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})

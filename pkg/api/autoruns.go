@@ -1,10 +1,11 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -39,10 +40,19 @@ var (
 
 // HandleGetAutoruns aggregates all startup items and returns them as JSON.
 func HandleGetAutoruns(w http.ResponseWriter, r *http.Request) {
-	items := collectAutoruns()
+	items, warnings := collectAutoruns(r.Context())
+	scanWarnings(w, warnings)
 
 	newCache := make(map[string]AutorunItem, len(items))
 	for _, item := range items {
+		if _, duplicate := newCache[item.Label]; duplicate {
+			for i := range items {
+				if items[i].Label == item.Label {
+					items[i].ReadOnly = true
+				}
+			}
+			item.ReadOnly = true
+		}
 		newCache[item.Label] = item
 	}
 	autorunCacheMu.Lock()
@@ -81,16 +91,18 @@ func HandleDisableAutorun(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "no plist path available", http.StatusBadRequest)
 			return
 		}
-		out, err := exec.Command("launchctl", "unload", "-w", item.Path).CombinedOutput()
+		out, err := diagnosticCommand(r.Context(), "/bin/launchctl", "unload", "-w", item.Path)
 		if err != nil {
-			http.Error(w, "launchctl unload failed: "+string(out), http.StatusInternalServerError)
+			http.Error(w, "launchctl unload failed: "+out+": "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 	case "LoginItem":
-		script := `tell application "System Events" to delete login item "` + item.Label + `"`
-		out, err := exec.Command("osascript", "-e", script).CombinedOutput()
+		script := `on run argv
+ tell application "System Events" to delete login item (item 1 of argv)
+end run`
+		out, err := diagnosticCommand(r.Context(), "/usr/bin/osascript", "-e", script, item.Label)
 		if err != nil {
-			http.Error(w, "osascript failed: "+string(out), http.StatusInternalServerError)
+			http.Error(w, "osascript failed: "+out+": "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 	default:
@@ -129,9 +141,9 @@ func HandleEnableAutorun(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "no plist path available", http.StatusBadRequest)
 			return
 		}
-		out, err := exec.Command("launchctl", "load", "-w", item.Path).CombinedOutput()
+		out, err := diagnosticCommand(r.Context(), "/bin/launchctl", "load", "-w", item.Path)
 		if err != nil {
-			http.Error(w, "launchctl load failed: "+string(out), http.StatusInternalServerError)
+			http.Error(w, "launchctl load failed: "+out+": "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 	case "LoginItem":
@@ -146,16 +158,17 @@ func HandleEnableAutorun(w http.ResponseWriter, r *http.Request) {
 }
 
 // collectAutoruns gathers all startup items from all sources.
-func collectAutoruns() []AutorunItem {
-	var items []AutorunItem
-	items = append(items, collectLaunchItems()...)
-	items = append(items, collectLoginItems()...)
-	items = append(items, collectCronJobs()...)
-	items = append(items, collectKernelExtensions()...)
-	return items
+func collectAutoruns(ctx context.Context) ([]AutorunItem, []string) {
+	items := []AutorunItem{}
+	warnings := []string{"Login-item inventory uses legacy System Events; modern background items may not appear. System daemon load state is not checked."}
+	items = append(items, collectLaunchItems(ctx, &warnings)...)
+	items = append(items, collectLoginItems(ctx, &warnings)...)
+	items = append(items, collectCronJobs(ctx, &warnings)...)
+	items = append(items, collectKernelExtensions(ctx, &warnings)...)
+	return items, warnings
 }
 
-func collectLaunchItems() []AutorunItem {
+func collectLaunchItems(ctx context.Context, warnings *[]string) []AutorunItem {
 	home, _ := os.UserHomeDir()
 
 	dirs := []struct {
@@ -171,11 +184,23 @@ func collectLaunchItems() []AutorunItem {
 	}
 
 	var items []AutorunItem
-
+	loaded := map[string]bool{}
+	output, loadErr := diagnosticCommand(ctx, "/bin/launchctl", "list")
+	if loadErr != nil {
+		*warnings = append(*warnings, "Cannot check loaded user agents: "+loadErr.Error())
+	}
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 3 && fields[0] != "PID" {
+			loaded[fields[2]] = true
+		}
+	}
 	for _, d := range dirs {
 		entries, err := os.ReadDir(d.path)
 		if err != nil {
-			// Directory may not exist; skip silently.
+			if !os.IsNotExist(err) {
+				*warnings = append(*warnings, "Cannot read "+d.path+": "+err.Error())
+			}
 			continue
 		}
 
@@ -187,13 +212,15 @@ func collectLaunchItems() []AutorunItem {
 			plistPath := filepath.Join(d.path, e.Name())
 			data, err := os.ReadFile(plistPath)
 			if err != nil {
+				*warnings = append(*warnings, "Cannot read startup plist: "+err.Error())
 				continue
 			}
 
 			var lp launchPlist
 			_, err = plist.Unmarshal(data, &lp)
 			if err != nil {
-				// Fall back to using the filename as the label.
+				*warnings = append(*warnings, "Invalid startup plist "+plistPath)
+				// Keep invalid entries read-only.
 				lp.Label = strings.TrimSuffix(e.Name(), ".plist")
 			}
 
@@ -207,7 +234,7 @@ func collectLaunchItems() []AutorunItem {
 				program = lp.ProgramArguments[0]
 			}
 
-			enabled := isLaunchctlLoaded(label)
+			enabled := loaded[label]
 
 			items = append(items, AutorunItem{
 				Label:     label,
@@ -217,7 +244,7 @@ func collectLaunchItems() []AutorunItem {
 				Enabled:   enabled,
 				RunAtLoad: lp.RunAtLoad,
 				Source:    d.path,
-				ReadOnly:  d.readOnly,
+				ReadOnly:  d.readOnly || d.itemType == "LaunchDaemon" || loadErr != nil || err != nil,
 			})
 		}
 	}
@@ -225,16 +252,11 @@ func collectLaunchItems() []AutorunItem {
 	return items
 }
 
-// isLaunchctlLoaded checks whether a service label is currently loaded.
-func isLaunchctlLoaded(label string) bool {
-	err := exec.Command("launchctl", "list", label).Run()
-	return err == nil
-}
-
-func collectLoginItems() []AutorunItem {
+func collectLoginItems(ctx context.Context, warnings *[]string) []AutorunItem {
 	script := `tell application "System Events" to get the name of every login item`
-	out, err := exec.Command("osascript", "-e", script).Output()
+	out, err := diagnosticCommand(ctx, "/usr/bin/osascript", "-e", script)
 	if err != nil {
+		*warnings = append(*warnings, "Cannot read login items: "+err.Error())
 		return nil
 	}
 
@@ -261,10 +283,12 @@ func collectLoginItems() []AutorunItem {
 	return items
 }
 
-func collectCronJobs() []AutorunItem {
-	out, err := exec.Command("crontab", "-l").Output()
+func collectCronJobs(ctx context.Context, warnings *[]string) []AutorunItem {
+	out, err := diagnosticCommand(ctx, "/usr/bin/crontab", "-l")
 	if err != nil {
-		// No crontab or crontab -l returned non-zero (no crontab for user).
+		if !strings.Contains(err.Error(), "no crontab for") {
+			*warnings = append(*warnings, "Cannot read crontab: "+err.Error())
+		}
 		return nil
 	}
 
@@ -285,24 +309,34 @@ func collectCronJobs() []AutorunItem {
 		}
 
 		items = append(items, AutorunItem{
-			Label:   line,
-			Type:    "CronJob",
-			Path:    "N/A",
-			Program: command,
-			Enabled: true,
-			Source:  "crontab",
+			Label:    line,
+			Type:     "CronJob",
+			Path:     "N/A",
+			Program:  command,
+			Enabled:  true,
+			Source:   "crontab",
+			ReadOnly: true,
 		})
 	}
 	return items
 }
 
-func collectKernelExtensions() []AutorunItem {
+func collectKernelExtensions(ctx context.Context, warnings *[]string) []AutorunItem {
 	var items []AutorunItem
-	if out, _ := exec.Command("/usr/bin/kmutil", "showloaded").CombinedOutput(); len(out) > 0 {
-		items = append(items, parseKMUtilOutput(string(out))...)
-	}
-	if out, _ := exec.Command("/usr/bin/systemextensionsctl", "list").CombinedOutput(); len(out) > 0 {
-		items = append(items, parseSystemExtensionsOutput(string(out))...)
+	for _, tool := range []struct {
+		name  string
+		args  []string
+		parse func(string) []AutorunItem
+	}{
+		{"/usr/bin/kmutil", []string{"showloaded"}, parseKMUtilOutput},
+		{"/usr/bin/systemextensionsctl", []string{"list"}, parseSystemExtensionsOutput},
+	} {
+		out, err := diagnosticCommand(ctx, tool.name, tool.args...)
+		if err != nil {
+			*warnings = append(*warnings, fmt.Sprintf("Cannot read extensions: %v", err))
+			continue
+		}
+		items = append(items, tool.parse(out)...)
 	}
 	return items
 }

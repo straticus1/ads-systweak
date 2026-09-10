@@ -1,6 +1,7 @@
 package tweaks
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,12 +27,13 @@ func (s *ScreenshotLocationTweak) resolved() (*DefaultsTweak, error) {
 	return &copy, nil
 }
 
-func (s *ScreenshotLocationTweak) Probe() ProbeResult {
+func (s *ScreenshotLocationTweak) Probe() ProbeResult { return s.ProbeContext(context.Background()) }
+func (s *ScreenshotLocationTweak) ProbeContext(ctx context.Context) ProbeResult {
 	d, err := s.resolved()
 	if err != nil {
 		return ProbeResult{State: ProbeError, Err: err}
 	}
-	return d.Probe()
+	return d.ProbeContext(ctx)
 }
 
 func (s *ScreenshotLocationTweak) IsApplied() (bool, error) {

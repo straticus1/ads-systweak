@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"ads-systweak/pkg/execx"
 )
@@ -25,7 +26,7 @@ func RunCommand(name string, args ...string) (string, error) {
 	if Verbose {
 		fmt.Printf("[EXEC] %s %s\n", name, strings.Join(args, " "))
 	}
-	return commandRunner.Run(context.Background(), name, args...)
+	return RunCommandContext(context.Background(), name, args...)
 }
 
 // CheckDefaultsBool checks if a boolean default is set to true
@@ -76,5 +77,13 @@ func RestartApp(appName string) error {
 
 // RunPrivileged runs a script via osascript to prompt for admin privileges
 func RunPrivileged(command string) (string, error) {
-	return RunCommand("/usr/bin/osascript", "-e", execx.AdministratorScript(command))
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	return commandRunner.Run(ctx, "/usr/bin/osascript", "-e", execx.AdministratorScript(command))
+}
+
+func RunCommandContext(ctx context.Context, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	return commandRunner.Run(ctx, name, args...)
 }

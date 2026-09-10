@@ -2,6 +2,7 @@ package tweaks
 
 import (
 	"ads-systweak/pkg/backup"
+	"context"
 	"errors"
 	"fmt"
 )
@@ -21,10 +22,11 @@ func newTrackpadGroup(id, name, key string, tap bool) *DefaultsGroup {
 	}
 	return &DefaultsGroup{first, parts}
 }
-func (g *DefaultsGroup) Probe() ProbeResult {
+func (g *DefaultsGroup) Probe() ProbeResult { return g.ProbeContext(context.Background()) }
+func (g *DefaultsGroup) ProbeContext(ctx context.Context) ProbeResult {
 	applied := true
 	for _, part := range g.parts {
-		p := part.Probe()
+		p := part.ProbeContext(ctx)
 		if p.State != ProbeApplied && p.State != ProbeOff {
 			return p
 		}

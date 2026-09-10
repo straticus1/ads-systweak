@@ -1,5 +1,7 @@
 package tweaks
 
+import "context"
+
 // PlanAction is the operation required to reach desired state.
 type PlanAction string
 
@@ -19,13 +21,38 @@ type PlanItem struct {
 
 // BuildPlan compares desired state with observed state and retains blocked probes.
 func BuildPlan(registry []Tweak, desired map[string]bool) []PlanItem {
+	plan, _ := BuildPlanContext(context.Background(), registry, desired, nil)
+	return plan
+}
+
+// BuildPlanContext reports completed probes and discards incomplete plans on cancellation.
+func BuildPlanContext(ctx context.Context, registry []Tweak, desired map[string]bool, progress func(int, int)) ([]PlanItem, error) {
 	var plan []PlanItem
+	total, completed := 0, 0
+	for _, tw := range registry {
+		if _, ok := desired[tw.ID()]; ok {
+			total++
+		}
+	}
+	if progress != nil {
+		progress(0, total)
+	}
 	for _, tweak := range registry {
 		want, configured := desired[tweak.ID()]
 		if !configured {
 			continue
 		}
-		probe := tweak.Probe()
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		probe := ProbeContext(ctx, tweak)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		completed++
+		if progress != nil {
+			progress(completed, total)
+		}
 		if probe.State != ProbeApplied && probe.State != ProbeOff {
 			plan = append(plan, PlanItem{Tweak: tweak, Desired: want, Probe: probe, Action: PlanBlocked})
 			continue
@@ -39,5 +66,5 @@ func BuildPlan(registry []Tweak, desired map[string]bool) []PlanItem {
 		}
 		plan = append(plan, PlanItem{Tweak: tweak, Desired: want, Probe: probe, Action: action})
 	}
-	return plan
+	return plan, ctx.Err()
 }

@@ -1,9 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
-	"os/exec"
 	"regexp"
 	"sort"
 	"strconv"
@@ -34,22 +34,26 @@ type ProcessDetail struct {
 	Sockets   []string `json:"sockets"`
 	Pipes     []string `json:"pipes"`
 	EnvVars   []string `json:"envVars"`
+	Warnings  []string `json:"warnings,omitempty"`
 }
 
 // HandleGetProcesses serves GET /api/processes.
 func HandleGetProcesses(w http.ResponseWriter, r *http.Request) {
 	// First pass: metadata (all single-token fields).
-	metaOut, err := exec.Command("ps", "-axo",
-		"pid=,ppid=,user=,%cpu=,%mem=,vsz=,rss=,state=,start=,time=,comm=").Output()
+	metaOut, err := diagnosticCommand(r.Context(), "/bin/ps", "-axo",
+		"pid=,ppid=,user=,%cpu=,%mem=,vsz=,rss=,state=,start=,time=,comm=")
 	if err != nil {
 		http.Error(w, "ps failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	// Second pass: full command lines.
-	cmdOut, _ := exec.Command("ps", "-axo", "pid=,command=").Output()
+	cmdOut, cmdErr := diagnosticCommand(r.Context(), "/bin/ps", "-axo", "pid=,command=")
 	cmdMap := parseCmdLines(string(cmdOut))
 
+	if cmdErr != nil {
+		scanWarnings(w, []string{"Cannot read full command lines: " + cmdErr.Error()})
+	}
 	entries := parseProcessList(string(metaOut), cmdMap)
 
 	sort.Slice(entries, func(i, j int) bool {
@@ -70,14 +74,14 @@ func HandleGetProcessDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Fetch single-process metadata.
-	metaOut, err := exec.Command("ps", "-p", pidStr, "-o",
-		"pid=,ppid=,user=,%cpu=,%mem=,vsz=,rss=,state=,start=,time=,comm=").Output()
+	metaOut, err := diagnosticCommand(r.Context(), "/bin/ps", "-p", pidStr, "-o",
+		"pid=,ppid=,user=,%cpu=,%mem=,vsz=,rss=,state=,start=,time=,comm=")
 	if err != nil {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
 
-	cmdOut, _ := exec.Command("ps", "-p", pidStr, "-o", "pid=,command=").Output()
+	cmdOut, cmdErr := diagnosticCommand(r.Context(), "/bin/ps", "-p", pidStr, "-o", "pid=,command=")
 	cmdMap := parseCmdLines(string(cmdOut))
 
 	entries := parseProcessList(string(metaOut), cmdMap)
@@ -88,8 +92,14 @@ func HandleGetProcessDetail(w http.ResponseWriter, r *http.Request) {
 	entry := entries[0]
 
 	detail := ProcessDetail{ProcessEntry: entry}
-	detail.OpenFiles, detail.Dylibs, detail.Sockets, detail.Pipes = parseLsof(pidStr)
-	detail.EnvVars = parseEnvVars(pidStr)
+	detail.OpenFiles, detail.Dylibs, detail.Sockets, detail.Pipes, detail.Warnings = parseLsof(r.Context(), pidStr)
+	if cmdErr != nil {
+		detail.Warnings = append(detail.Warnings, "Cannot read full command line: "+cmdErr.Error())
+	}
+	detail.EnvVars, err = parseEnvVars(r.Context(), pidStr)
+	if err != nil {
+		detail.Warnings = append(detail.Warnings, "Cannot read process environment: "+err.Error())
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(detail)
@@ -168,9 +178,10 @@ func parseProcessList(output string, cmdMap map[int]string) []ProcessEntry {
 }
 
 // parseLsof runs lsof and categorises file descriptors for the given pid.
-func parseLsof(pidStr string) (openFiles, dylibs, sockets, pipes []string) {
-	out, err := exec.Command("lsof", "-p", pidStr, "-n", "-P").Output()
+func parseLsof(ctx context.Context, pidStr string) (openFiles, dylibs, sockets, pipes, warnings []string) {
+	out, err := diagnosticCommand(ctx, "/usr/sbin/lsof", "-p", pidStr, "-n", "-P")
 	if err != nil {
+		warnings = append(warnings, "Cannot read process files: "+err.Error())
 		return
 	}
 
@@ -198,7 +209,7 @@ func parseLsof(pidStr string) (openFiles, dylibs, sockets, pipes []string) {
 		name := strings.Join(fields[8:], " ")
 
 		switch {
-		case fdType == "REG":
+		case fdType == "REG" && !strings.HasSuffix(name, ".dylib"):
 			if len(openFiles) < cap {
 				openFiles = append(openFiles, name)
 			}
@@ -225,14 +236,14 @@ func parseLsof(pidStr string) (openFiles, dylibs, sockets, pipes []string) {
 var envVarRe = regexp.MustCompile(`[A-Z_][A-Z0-9_]*=\S+`)
 
 // parseEnvVars attempts to extract KEY=VALUE pairs from ps ewww output.
-func parseEnvVars(pidStr string) []string {
-	out, err := exec.Command("ps", "ewww", "-p", pidStr).Output()
+func parseEnvVars(ctx context.Context, pidStr string) ([]string, error) {
+	out, err := diagnosticCommand(ctx, "/bin/ps", "ewww", "-p", pidStr)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	matches := envVarRe.FindAllString(string(out), -1)
 	if matches == nil {
-		return []string{}
+		return []string{}, nil
 	}
-	return matches
+	return matches, nil
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"ads-systweak/pkg/tweaks"
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
@@ -18,7 +19,7 @@ func TestTweakListIncludesVersionMetadata(t *testing.T) {
 		t.Fatal("missing retired ID")
 	}
 	response := httptest.NewRecorder()
-	writeTweakList(response, []tweaks.Tweak{retired})
+	writeTweakList(context.Background(), response, []tweaks.Tweak{retired})
 	var entries []TweakInfo
 	if err := json.Unmarshal(response.Body.Bytes(), &entries); err != nil {
 		t.Fatal(err)
