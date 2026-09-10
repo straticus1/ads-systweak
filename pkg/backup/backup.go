@@ -205,6 +205,18 @@ func (c commandDefaultsClient) Read(domain, key string) (string, ValueType, erro
 	if err != nil {
 		return "", "", err
 	}
+	if valueType == TypeString {
+		if raw, ok := c.runner.(interface {
+			RunRaw(context.Context, string, ...string) (string, error)
+		}); ok {
+			args := []string{"read", domain, key}
+			if c.currentHost {
+				args = append([]string{"-currentHost"}, args...)
+			}
+			value, err := raw.RunRaw(context.Background(), "/usr/bin/defaults", args...)
+			return strings.TrimSuffix(value, "\n"), valueType, err
+		}
+	}
 	value, err := c.run("read", domain, key)
 	return value, valueType, err
 }

@@ -57,3 +57,10 @@ func TestOSRunnerPreservesCancellation(t *testing.T) {
 		t.Fatalf("cancellation lost: %v", err)
 	}
 }
+
+func TestRawRunnerPreservesStringWhitespace(t *testing.T) {
+	out, err := (OSRunner{}).RunRaw(context.Background(), "/usr/bin/printf", "%s", "  exact\n\n")
+	if err != nil || out != "  exact\n\n" {
+		t.Fatalf("raw stdout changed: %q %v", out, err)
+	}
+}

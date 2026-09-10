@@ -1,6 +1,7 @@
 package tweaks
 
 import (
+	"ads-systweak/pkg/audit"
 	"context"
 	"fmt"
 	"runtime"
@@ -203,17 +204,31 @@ func (c *CatalogTweak) ProbeContext(ctx context.Context) ProbeResult {
 }
 func (c *CatalogTweak) IsApplied() (bool, error) { p := c.Probe(); return p.Applied, p.Err }
 func (c *CatalogTweak) Apply() error {
-	p := c.Probe()
-	if p.State != ProbeApplied && p.State != ProbeOff {
-		return fmt.Errorf("cannot apply %s: %w", c.ID(), p.Err)
+	if DryRun {
+		if err := c.check(); err != nil {
+			return err
+		}
 	}
-	return c.Tweak.Apply()
+	return audit.Run("apply", c.ID(), DryRun, func() error {
+		p := c.Probe()
+		if p.State != ProbeApplied && p.State != ProbeOff {
+			return fmt.Errorf("cannot apply %s: %w", c.ID(), p.Err)
+		}
+		return c.Tweak.Apply()
+	})
 }
 func (c *CatalogTweak) Revert() error {
-	if err := c.check(); err != nil {
-		return err
+	if DryRun {
+		if err := c.check(); err != nil {
+			return err
+		}
 	}
-	return c.Tweak.Revert()
+	return audit.Run("revert", c.ID(), DryRun, func() error {
+		if err := c.check(); err != nil {
+			return err
+		}
+		return c.Tweak.Revert()
+	})
 }
 
 // ProbeContext cancels context-aware probes without launching abandoned goroutines.

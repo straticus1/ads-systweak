@@ -1,6 +1,7 @@
 package state
 
 import (
+	"ads-systweak/pkg/audit"
 	"encoding/json"
 	"errors"
 	"os"
@@ -54,7 +55,7 @@ func SaveConfig(cfg *Config) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(path, append(data, '\n'), 0o600)
+	return audit.Run("config_save", "staged-config", false, func() error { return writeAtomic(path, append(data, '\n'), 0o600) })
 }
 
 func writeAtomic(path string, data []byte, mode os.FileMode) error {

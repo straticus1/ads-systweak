@@ -2,10 +2,13 @@
 package execx
 
 import (
+	"ads-systweak/pkg/audit"
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -34,6 +37,27 @@ func (e *CommandError) Unwrap() error { return e.Err }
 
 // Run executes name directly and returns stdout with surrounding whitespace removed.
 func (OSRunner) Run(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := run(ctx, name, args...)
+	return strings.TrimSpace(out), err
+}
+
+// RunRaw preserves stdout for exact string preference capture.
+func (OSRunner) RunRaw(ctx context.Context, name string, args ...string) (string, error) {
+	return run(ctx, name, args...)
+}
+func run(ctx context.Context, name string, args ...string) (output string, resultErr error) {
+	defer func() {
+		outcome := "succeeded"
+		if resultErr != nil {
+			outcome = "failed"
+		}
+		if ctx.Err() != nil {
+			outcome = "canceled"
+		}
+		if err := audit.Record("command", outcome, filepath.Base(name)); err != nil {
+			fmt.Fprintln(os.Stderr, "Activity log could not record command outcome.")
+		}
+	}()
 	if _, deadline := ctx.Deadline(); !deadline {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, 30*time.Second)
@@ -56,7 +80,7 @@ func (OSRunner) Run(ctx context.Context, name string, args ...string) (string, e
 			Err:    err,
 		}
 	}
-	return strings.TrimSpace(stdout.String()), nil
+	return stdout.String(), nil
 }
 
 // AdministratorScript creates an AppleScript command without adding another shell layer.
