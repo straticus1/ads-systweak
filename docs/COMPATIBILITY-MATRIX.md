@@ -7,7 +7,7 @@ describe Intel bounds; the architecture column separately limits Apple silicon.
 These are catalog policy/evidence tags, not a claim that every preference works.
 Command/hardware checks still run on the actual host before mutation.
 
-Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
+Catalog entries: 143. See [validation policy](COMPATIBILITY.md).
 
 | ID | 11 | 12 | 13 | 14 | 15 | 26 | Architectures | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -23,10 +23,14 @@ Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
 | `cli-kickstart` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `cli-lsregister` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `cli-plistbuddy` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `clock-24-hour` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `cloudflare-dns` | U | U | U | U | U | U | amd64, arm64 | Wi-Fi hardware/service and administrator permissions are required. DNS entries target the service named Wi-Fi; renamed services are not inferred. |
 | `console-show-debug` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `corner-desktop` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `corner-mission-control` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `crash-reporter` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `desktop-folders-first` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `desktop-hide-icons` | X | X | X | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `desktop-hide-widgets` | X | X | X | U | U | U | amd64, arm64 | Sonoma desktop behavior preference; source-reviewed, visible effect unverified. |
 | `desktop-no-click-reveal` | X | X | X | U | U | U | amd64, arm64 | Sonoma desktop behavior preference; source-reviewed, visible effect unverified. |
 | `disable-autocapitalize` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
@@ -34,6 +38,7 @@ Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
 | `disable-captive` | X | X | X | X | X | X | amd64, arm64 | System preference requires privileged writes but the old implementation used user defaults and had no privileged receipt restoration. Use network settings; automatic mutation is disabled. |
 | `disable-gatekeeper` | U | U | U | U | X | X | amd64, arm64 | Global spctl assessment changes are unavailable from Sequoia onward. Use Privacy & Security for individual applications. |
 | `disable-help-viewer` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `disable-inline-prediction` | X | X | X | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `disable-period-substitution` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `disable-power-chime` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `disable-press-and-hold` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
@@ -42,22 +47,40 @@ Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
 | `disable-spotlight` | U | U | U | U | U | U | amd64, arm64 | Legacy all-volume operation lacks exact per-volume rollback. Particularly disruptive to Tahoe's Spotlight app browser. |
 | `disable-sudden-motion` | X | X | X | X | X | X | amd64, arm64 | Retired: this preference does not configure the hardware motion sensor and has no demonstrated SSD performance benefit. |
 | `disk-verify` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-all-displays` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `dock-autohide` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-dim-hidden` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `dock-fastanim` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-group-windows` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `dock-icon-size-small` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-indicators` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `dock-left` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `dock-magnify` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `dock-magnify-size` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `dock-minimize-to-app` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `dock-no-launch-animation` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `dock-nodly` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-running-only` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `dock-scale-effect` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-scroll-open` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `dock-show-recent` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `dock-slow-motion` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `dock-spring-load` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `dock-stack-highlight` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `ds-store-network` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `ds-store-usb` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `expand-print-dialog` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `expand-save-dialog` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `expose-fast` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `fast-key-repeat` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `finder-auto-size-columns` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `finder-default-path` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `finder-desktop-disks` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `finder-desktop-external` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `finder-desktop-media` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `finder-desktop-servers` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `finder-folders-first` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `finder-hide-desktop` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `finder-list-view` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `finder-no-animations` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `finder-posix-title` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
@@ -65,15 +88,17 @@ Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
 | `finder-search-current` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `firewall-stealth` | U | U | U | U | U | U | amd64, arm64 | Stealth mode requires an enabled application firewall to provide protection; this tweak does not enable the firewall. |
 | `flush-dns` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `focus-no-animation` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `google-dns` | U | U | U | U | U | U | amd64, arm64 | Wi-Fi hardware/service and administrator permissions are required. DNS entries target the service named Wi-Fi; renamed services are not inferred. |
 | `keyboard-all-controls` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `launchpad-reset-grid` | U | U | U | U | U | X | amd64, arm64 | Tahoe uses Spotlight's app browser; Launchpad grid preferences have no supported target. |
 | `low-power-mode` | X | U | U | U | U | U | amd64, arm64 | Requires lowpowermode in every reported power profile; availability depends on hardware. |
 | `mail-copy-plain` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `mail-disable-inline` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `menu-icons` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `menubar-flash-clock` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `messages-readreq` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
-| `mute-chime` | U | U | U | U | U | U | amd64, arm64 | Firmware and hardware dependent. Sound > Play sound on startup is the supported interface; prior NVRAM state is not captured by this legacy command. |
+| `mute-chime` | U | U | U | U | U | U | amd64, arm64 | Firmware and hardware dependent. Sound > Play sound on startup is the supported interface; restores the recorded on, off or absent state. |
 | `no-ext-warning` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `path-bar` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `print-panel-expanded` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
@@ -86,23 +111,31 @@ Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
 | `safari-show-full-url` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `save-panel-expanded` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `save-to-disk` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `screenshot-clipboard` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `screenshot-format-jpg` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `screenshot-include-date` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `screenshot-location` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `screenshot-no-thumbnail` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `screenshot-remember-selection` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `screenshot-shadow` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `scroll-jump` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `scroll-no-animation` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `short-key-delay` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `show-extensions` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `show-hidden-files` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `show-library` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `sidebar-small` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `spaces-no-switch` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `spaces-stable-order` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `spring-loading` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `spring-loading-delay` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `stage-manager-all-windows` | X | X | U | U | U | U | amd64, arm64 | Requires Stage Manager and suitable hardware. Source-reviewed; visible effect unverified. |
 | `stage-manager-enable` | X | X | U | U | U | U | amd64, arm64 | Requires Stage Manager and suitable hardware. Source-reviewed; visible effect unverified. |
+| `stage-manager-hide-desktop` | X | X | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `stage-manager-hide-strip` | X | X | U | U | U | U | amd64, arm64 | Requires Stage Manager and suitable hardware. Source-reviewed; visible effect unverified. |
+| `stage-manager-hide-widgets` | X | X | X | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `status-bar` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `text-control-characters` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `textedit-plain` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
 | `three-finger-drag` | U | U | U | U | U | U | amd64, arm64 | Internal and Bluetooth trackpad preferences are checked together. Trackpad hardware required; sign out/in if settings are not picked up. |
 | `tiling-no-edge-drag` | X | X | X | X | U | U | amd64, arm64 | Sequoia window-tiling preference; source-reviewed, not VM-tested. Sign out/in if not picked up. |
@@ -116,5 +149,8 @@ Catalog entries: 107. See [validation policy](COMPATIBILITY.md).
 | `verbose-boot` | U | U | U | U | U | U | amd64 | Intel startup diagnostic; Apple silicon does not provide the same verbose-boot workflow. Firmware protections may reject writes. |
 | `wifi-power` | U | U | U | U | U | U | amd64, arm64 | Wi-Fi hardware/service and administrator permissions are required. DNS entries target the service named Wi-Fi; renamed services are not inferred. |
 | `win-anim-off` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |
+| `window-drag-anywhere` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `window-prefer-tabs` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
+| `window-reduce-tint` | U | U | U | U | U | U | amd64, arm64 | Source reviewed. A matching preference does not verify visible behavior on this macOS release. |
 | `xcode-faster-build` | X | X | X | X | X | X | amd64, arm64 | Unverified Xcode scheduling override; old detection accepted any integer and rollback discarded the original value. Use Xcode's build settings and measure your project. |
 | `xcode-show-build-time` | U | U | U | U | U | U | amd64, arm64 | Legacy preference reviewed for execution and rollback. UI effect remains unverified on each macOS release. Minimum 11 is the catalog baseline, not a claim about when the key was introduced. |

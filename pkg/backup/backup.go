@@ -222,6 +222,17 @@ func (c commandDefaultsClient) Read(domain, key string) (string, ValueType, erro
 }
 
 func (c commandDefaultsClient) Write(domain, key string, valueType ValueType, value string) error {
+	// defaults reads booleans as 0/1 but requires words with -bool.
+	if valueType == TypeBool {
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "1", "yes", "true":
+			value = "true"
+		case "0", "no", "false":
+			value = "false"
+		default:
+			return errors.New("invalid saved boolean")
+		}
+	}
 	_, err := c.run("write", domain, key, "-"+string(valueType), value)
 	return err
 }

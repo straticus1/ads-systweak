@@ -44,6 +44,15 @@ func NewActionTweak(id, name, desc string, cat TweakCategory, risk RiskLevel, co
 	return &ActionTweak{CommandTweak: NewCommandTweak(id, name, desc, cat, risk, `echo "false"`, command, "", root)}
 }
 
+func (a *ActionTweak) Apply() error {
+	if a.id != "flush-dns" {
+		return a.CommandTweak.Apply()
+	}
+	if DryRun {
+		return nil
+	}
+	return administer(invocation{"/usr/bin/dscacheutil", "-flushcache"}, invocation{"/usr/bin/killall", "-HUP", "mDNSResponder"})
+}
 func (a *ActionTweak) Probe() ProbeResult       { return ProbeResult{State: ProbeOff} }
 func (a *ActionTweak) IsApplied() (bool, error) { return false, nil }
 func (a *ActionTweak) Revert() error            { return ErrNotReversible }

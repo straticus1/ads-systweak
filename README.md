@@ -154,3 +154,53 @@ cross-version VM testing, and broader hardware testing are still outstanding. Se
 [TODO.md](TODO.md) for the current roadmap.
 
 Licensed under the [MIT License](LICENSE).
+
+## Find and manage individual settings
+
+Open **Built-in Tweaks** in the native GUI or **System Tweaks** in the web
+interface. Search by ID, preference key or name. Combine category, risk,
+platform eligibility, restart text and the latest tested macOS version
+(`none` for missing evidence). Test evidence may cover only a file operation.
+See [all settings and rollback behavior](docs/TWEAKS.md) and the
+[compatibility matrix](docs/COMPATIBILITY-MATRIX.md).
+
+```sh
+./ads-systweak catalog --search dock --risk low --availability available
+./ads-systweak catalog --category System --restart Finder --tested none --json
+./ads-systweak stage dock-dim-hidden dock-scroll-open
+./ads-systweak plan --json
+./ads-systweak apply
+./ads-systweak status dock-dim-hidden --json
+./ads-systweak stage --revert dock-scroll-open
+./ads-systweak stage --remove dock-dim-hidden
+./ads-systweak completion zsh > _ads-systweak
+```
+
+Place the completion file on your zsh `fpath`. Cobra also generates bash,
+fish and PowerShell completions. `list --json` probes all entries. For
+automation, inspect each returned state for unsupported or failed checks.
+`stage --remove` stops managing an ID without changing the Mac.
+`stage --revert` requests rollback on the next apply if the target is active.
+Restore from Recovery for a saved value that has since drifted.
+An existing preference that already matches the target has no receipt until
+the tool actually writes it. One-shot actions run individually.
+
+## Signed community presets
+
+Community files use the strict version 1 config schema. An example is
+`{"version":1,"desired_state":{"dock-dim-hidden":true}}`. Sign the exact
+file bytes using Ed25519 and encode the signature and raw public key as
+standard base64. Verify the public key independently of the download.
+
+```sh
+./ads-systweak config import community.json --preview \
+  --trusted-key "$PUBLIC_KEY" --signature "$SIGNATURE" --allow dock-dim-hidden
+```
+
+Repeat without `--preview` to confirm staging. The signed mode allows
+only merge operations enabling named, explicitly granted Low-risk scalar
+preferences from the built-in registry. It accepts no commands, new keys,
+preapprovals or rollback requests. Review with `plan` before applying.
+Plain config import is for your own trusted files and skips signature checks.
+
+See the [changelog](CHANGELOG.md) and [universal build and installation guide](docs/RELEASE.md).

@@ -390,7 +390,10 @@ body {
 }
 
 .switch input {
-    display: none;
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
 }
 
 .slider {
@@ -724,3 +727,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 #receipt-originals { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
 #restore-preview, #config-preview, #activity-list { overflow-wrap: anywhere; }
+
+.switch input:focus-visible + .slider { outline: 3px solid currentColor; outline-offset: 4px; }
+.switch input:disabled + .slider { opacity: .55; cursor: not-allowed; }
+#tweak-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+#tweak-filters :is(input, select) { padding: 8px; color: inherit; background: #252529; border: 1px solid #64646a; border-radius: 7px; max-width: 180px; }
+.tweak-card { overflow-wrap: anywhere; }

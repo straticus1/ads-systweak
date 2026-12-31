@@ -116,7 +116,8 @@ func newConfigCommand() *cobra.Command {
 		return err
 	}})
 	var yes, preview bool
-	var mode string
+	var mode, signature, key string
+	var grants []string
 	imp := &cobra.Command{Use: "import file.json", Short: "Validate, preview, and stage imported desired state", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		f, err := os.Open(args[0])
 		if err != nil {
@@ -126,6 +127,14 @@ func newConfigCommand() *cobra.Command {
 		data, err := io.ReadAll(io.LimitReader(f, 65537))
 		if err != nil {
 			return err
+		}
+		if cmd.Flags().Changed("signature") || cmd.Flags().Changed("trusted-key") || cmd.Flags().Changed("allow") {
+			if mode != "merge" {
+				return errors.New("community catalogs require merge mode")
+			}
+			if err := recovery.VerifyCommunity(data, key, signature, grants); err != nil {
+				return err
+			}
 		}
 		cfg, err := state.LoadConfig()
 		if err != nil {
@@ -152,6 +161,10 @@ func newConfigCommand() *cobra.Command {
 		_, err = recovery.ImportConfig(data, mode, plan.Revision, tweaks.DryRun)
 		return err
 	}}
+	imp.Flags().StringVar(&signature, "signature", "", "Base64 Ed25519 signature of the exact community file")
+	imp.Flags().StringVar(&key, "trusted-key", "", "Independently trusted base64 Ed25519 public key")
+	imp.Flags().StringSliceVar(&grants, "allow", nil, "Permitted community preference IDs, comma separated")
+	imp.MarkFlagsRequiredTogether("signature", "trusted-key", "allow")
 	imp.Flags().StringVar(&mode, "mode", "merge", "merge or replace staged settings")
 	imp.Flags().BoolVar(&preview, "preview", false, "Show the diff without saving or prompting")
 	imp.Flags().BoolVar(&yes, "yes", false, "Confirm staging after printing the diff")

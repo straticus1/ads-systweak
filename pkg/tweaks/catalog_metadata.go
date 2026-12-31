@@ -1,6 +1,7 @@
 package tweaks
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -25,7 +26,24 @@ func catalogMetadata(t Tweak) Metadata {
 		m.Notes = r.reason
 		base = r.Tweak
 	}
+	switch base.(type) {
+	case *DefaultsTweak, *DefaultsGroup, *ScreenshotLocationTweak:
+		m.Rollback = "Restore each recorded scalar with its original type or delete the key if originally absent. Requires a first-write receipt."
+	case *switchTweak, *managedCommand, *ValueCommandTweak:
+		m.Rollback = "Restore captured command state from the first receipt."
+	case *LibraryVisibilityTweak:
+		m.Rollback = "Restore only the recorded Library hidden flag."
+	case *ActionTweak:
+		m.OneShot = true
+		m.Rollback = "One-shot action. Cannot be undone."
+	default:
+		m.Rollback = "No original state captured."
+	}
 	if d, ok := base.(*DefaultsTweak); ok {
+		m.Preference = fmt.Sprintf("%s %s (%s) = %v", d.domain, d.key, d.valType, d.targetVal)
+		if d.currentHost {
+			m.Preference = "Current host: " + m.Preference
+		}
 		m.Requirements = append(m.Requirements, "/usr/bin/defaults")
 		if d.restartApp != "" {
 			m.Restart = d.restartApp + " is signaled; reopen ordinary applications."
@@ -36,7 +54,10 @@ func catalogMetadata(t Tweak) Metadata {
 		}
 	}
 	switch t.ID() {
+	case "disable-inline-prediction", "desktop-hide-icons":
+		m.MinVersion = "14"
 	case "screenshot-location":
+		m.Rollback += " The folder and captured files remain."
 		m.Requirements = []string{"/usr/bin/defaults"}
 		m.Sources = []string{nixDefaults + "screencapture.nix"}
 		m.Restart = "SystemUIServer"
@@ -50,6 +71,7 @@ func catalogMetadata(t Tweak) Metadata {
 		m.Notes = "Tahoe uses Spotlight's app browser; Launchpad grid preferences have no supported target."
 		m.Sources = []string{"https://support.apple.com/guide/mac-help/mh35840/mac"}
 	case "disable-gatekeeper":
+		m.Rollback = "Enables assessment. No original state captured."
 		m.BeforeVersion = "15"
 		m.Notes = "Global spctl assessment changes are unavailable from Sequoia onward. Use Privacy & Security for individual applications."
 		m.Sources = []string{"https://developer.apple.com/documentation/macos-release-notes/macos-15-release-notes"}
@@ -59,7 +81,7 @@ func catalogMetadata(t Tweak) Metadata {
 		m.Notes = "Intel startup diagnostic; Apple silicon does not provide the same verbose-boot workflow. Firmware protections may reject writes."
 	case "mute-chime":
 		m.Requirements = []string{"/usr/sbin/nvram"}
-		m.Notes = "Firmware and hardware dependent. Sound > Play sound on startup is the supported interface; prior NVRAM state is not captured by this legacy command."
+		m.Notes = "Firmware and hardware dependent. Sound > Play sound on startup is the supported interface; restores the recorded on, off or absent state."
 	case "low-power-mode":
 		m.MinVersion = "12"
 		m.Requirements = []string{"/usr/bin/pmset"}
@@ -72,6 +94,7 @@ func catalogMetadata(t Tweak) Metadata {
 		m.Requirements = []string{"/usr/libexec/ApplicationFirewall/socketfilterfw"}
 		m.Notes = "Stealth mode requires an enabled application firewall to provide protection; this tweak does not enable the firewall."
 	case "disable-spotlight":
+		m.Rollback = "Enables indexing on all volumes. No original state captured."
 		m.Requirements = []string{"/usr/bin/mdutil"}
 		m.Notes = "Legacy all-volume operation lacks exact per-volume rollback. Particularly disruptive to Tahoe's Spotlight app browser."
 	case "wifi-power", "cloudflare-dns", "google-dns":
@@ -97,6 +120,9 @@ func catalogMetadata(t Tweak) Metadata {
 		m.Retired = true
 		m.Notes = "Unverified Xcode scheduling override; old detection accepted any integer and rollback discarded the original value. Use Xcode's build settings and measure your project."
 	}
+	if m.Retired {
+		m.Rollback = "Retired. No operations available."
+	}
 	if strings.HasPrefix(t.ID(), "tiling-") {
 		m.MinVersion = "15"
 		m.Notes = "Sequoia window-tiling preference; source-reviewed, not VM-tested. Sign out/in if not picked up."
@@ -105,7 +131,7 @@ func catalogMetadata(t Tweak) Metadata {
 		m.MinVersion = "13"
 		m.Notes = "Requires Stage Manager and suitable hardware. Source-reviewed; visible effect unverified."
 	}
-	if t.ID() == "desktop-no-click-reveal" || t.ID() == "desktop-hide-widgets" {
+	if t.ID() == "desktop-no-click-reveal" || t.ID() == "desktop-hide-widgets" || t.ID() == "stage-manager-hide-widgets" {
 		m.MinVersion = "14"
 		m.Notes = "Sonoma desktop behavior preference; source-reviewed, visible effect unverified."
 	}

@@ -14,3 +14,10 @@ test('scan stream rejects truncation and server errors',async()=>{
  await assert.rejects(readNDJSON(response(['{"type":"progress"}\n']),()=>{}),/before completion/);
  await assert.rejects(readNDJSON(response(['{"type":"error","error":"timeout"}\n']),()=>{}),/timeout/);
 });
+test('combined tweak filters include preference keys and exact version components', () => {
+ const {matches} = require('./view-utils.js');
+ const t = {id:'sample', category:'System', riskLevel:'Low', available:true, lastTested:'15.7.4', metadata:{restart:'Dock',preference:'showhidden'}};
+ const f = {query:'showHidden', category:'System', risk:'Low', support:'yes', restart:'dock', tested:'15'};
+ assert.ok(matches(t,f));
+ for (const part of [{risk:'Medium'}, {support:'no'}, {tested:'1'}, {category:'Apps'}, {restart:'Finder'}]) assert.ok(!matches(t,{...f,...part}));
+});

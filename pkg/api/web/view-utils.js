@@ -42,7 +42,14 @@
             if (!complete) throw new Error('Scan ended before completion. Please scan again.');
         } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
     }
-    const api = {escapeHTML, scalar, readNDJSON};
+    function matches(t, f) {
+        return (!f.category || t.category === f.category) && (!f.risk || t.riskLevel === f.risk)
+            && (!f.support || t.available === (f.support === 'yes'))
+            && (!f.tested || t.lastTested === f.tested || t.lastTested.startsWith(f.tested + '.'))
+            && t.metadata.restart.toLowerCase().includes(f.restart.toLowerCase())
+            && [t.id,t.name,t.description,t.metadata.preference].join(' ').toLowerCase().includes(f.query.toLowerCase());
+    }
+    const api = {matches, escapeHTML, scalar, readNDJSON};
     root.ADSView = api;
     if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

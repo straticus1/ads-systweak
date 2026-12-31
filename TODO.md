@@ -22,6 +22,11 @@ external validation or credentials.
 Recovery, activity logging and config transfer are documented in
 [docs/RECOVERY.md](docs/RECOVERY.md), including the remaining validation limits.
 
+See [the changelog](CHANGELOG.md), [tweak reference](docs/TWEAKS.md) and
+[release guide](docs/RELEASE.md). Disposable tests cover scalar preferences
+and Library flags. Hardware and application behavior remain separate checks.
+Keyboard access and labels were improved. VoiceOver validation is pending.
+
 ## Release blockers
 
 - [ ] Exercise every mutating tweak in disposable macOS VMs, recording expected
@@ -32,22 +37,22 @@ Recovery, activity logging and config transfer are documented in
 - [x] Add CI for unit tests, race tests, vet, builds, and registry validation
   on macOS 15/26 Intel and Apple silicon (remote runs pending).
 - [ ] Produce a signed, hardened-runtime, notarized universal application bundle.
-- [ ] Add release automation, checksums, a changelog, and installation instructions.
+- [x] Add release automation, checksums, a changelog, and installation instructions.
 - [ ] Capture current screenshots only after the release UI is frozen.
 
 ## Safety and correctness
 
-- [ ] Add VM integration tests that verify actual state before and after rollback.
+- [x] Add VM integration tests that verify actual state before and after rollback.
 - [x] Add an in-app receipt inspector/export flow without exposing unrelated values.
 - [x] Add a “restore all” preview showing exactly which receipts are actionable.
-- [ ] Replace remaining legacy privileged command strings with narrowly typed helpers.
+- [x] Replace remaining legacy privileged command strings with narrowly typed helpers.
 - [x] Attach provenance, version/architecture boundaries, and scoped test evidence
   to every registry entry; expose metadata in CLI and visual interfaces.
 - [ ] Complete visible-effect and hardware validation for all unverified entries
   in docs/COMPATIBILITY-MATRIX.md.
 - [x] Bound shared command execution, diagnostics, wizard scans and staging; add
   cancellation for scans and native plan checks. See docs/SCANS-AND-WIZARD.md.
-- [ ] Extend cancellation to remaining legacy standalone command flows.
+- [x] Extend cancellation to remaining legacy standalone command flows.
 - [x] Add structured, redacted audit logs for plans and command outcomes.
 
 ## macOS-native capabilities
@@ -67,21 +72,23 @@ Recovery, activity logging and config transfer are documented in
 - [x] Add non-prompting privacy preflight checks and TCC-facing guidance.
 - [ ] Validate native diagnostics on Tahoe and Apple silicon, plus packaged-app
   service status and VoiceOver behavior. See docs/NATIVE-DIAGNOSTICS.md.
-- [ ] Add a sandboxed custom-tweak format with schema validation, signed community
-  catalogs, explicit capabilities, and no arbitrary shell execution.
+- [x] Support signed community presets with schema validation, explicit per-ID
+  capabilities and no shell execution. See the README for the trust model.
+- [ ] Extend the format to define new sandboxed preference targets beyond
+  built-in Low-risk scalar settings.
 
 ## Product and UX
 
-- [ ] Search and filter by category, risk, support state, restart requirement, and
+- [x] Search and filter by category, risk, support state, restart requirement, and
   last-tested macOS version.
-- [ ] Show probe errors and remediation inline rather than only in dialogs or CLI text.
+- [x] Show probe errors and remediation inline rather than only in dialogs or CLI text.
 - [x] Add config import/export with validation, diff preview, and secret-safe output.
-- [ ] Add shell completion and machine-readable JSON output for automation.
+- [x] Add shell completion and machine-readable JSON output for automation.
 - [x] Add progress and cancellation for native plan checks, progress and stop after
   the current change for execution, and scan/cancel/review flows in both wizards.
 - [x] Add profile-based, explainable Low-risk preference recommendations.
-- [ ] Improve accessibility, keyboard navigation, and VoiceOver labeling.
-- [ ] Write per-tweak documentation explaining effect, risk, requirements, and exact
+- [x] Improve accessibility, keyboard navigation, and VoiceOver labeling.
+- [x] Write per-tweak documentation explaining effect, risk, requirements, and exact
   rollback behavior.
 
 ## Distribution and community
@@ -89,7 +96,7 @@ Recovery, activity logging and config transfer are documented in
 - [x] Add issue templates that request `doctor` output and a tweak ID.
 - [x] Add contributor guidance and a checklist for safe tweak submissions.
 - [ ] Publish a Homebrew cask only after signing/notarization and release automation.
-- [ ] Consider fleet/MDM workflows as a separate authenticated product architecture;
+- [x] Consider fleet/MDM workflows as a separate authenticated product architecture;
   do not extend the loopback web server into a remote management service.
 
 ## Explicit non-goals

@@ -131,3 +131,19 @@ Regenerate the exhaustive matrix from the registry:
 go run . catalog --os 26.6.2 --arch arm64 --json > /tmp/ads-catalog.json
 python3 scripts/catalog-matrix.py < /tmp/ads-catalog.json > docs/COMPATIBILITY-MATRIX.md
 ```
+
+## Disposable rollback checks
+
+On a disposable macOS runner, use
+`go test -count=1 -v ./pkg/tweaks -run 'TestDisposableDefaultsRoundTrip|TestLibraryVisibilityOnDarwin'`.
+The suite uses absolute temporary plist paths for all four scalar types,
+checks both missing and pre-existing keys, and tests the Library hidden flag
+on disposable folders. It never redirects real application preferences.
+The Intel macOS 15.7.4 run covered these storage operations only.
+Record per-application visible effects and hardware checks separately.
+
+## Managed deployments
+
+Fleet management belongs in a separate authenticated product using managed
+profiles, device identity, authorization and a distinct audit trail. Keep
+this app's web interface on loopback. Config files do not grant remote access.

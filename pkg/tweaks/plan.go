@@ -1,6 +1,9 @@
 package tweaks
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // PlanAction is the operation required to reach desired state.
 type PlanAction string
@@ -52,6 +55,12 @@ func BuildPlanContext(ctx context.Context, registry []Tweak, desired map[string]
 		completed++
 		if progress != nil {
 			progress(completed, total)
+		}
+		if want && (tweak.ID() == "google-dns" || tweak.ID() == "cloudflare-dns") && desired["google-dns"] && desired["cloudflare-dns"] {
+			probe = ProbeResult{State: ProbeError, Err: errors.New("choose only one Wi-Fi DNS provider")}
+		}
+		if want && MetadataFor(tweak).OneShot {
+			probe = ProbeResult{State: ProbeError, Err: errors.New("remove this one-shot action from staged state and run it individually")}
 		}
 		if probe.State != ProbeApplied && probe.State != ProbeOff {
 			plan = append(plan, PlanItem{Tweak: tweak, Desired: want, Probe: probe, Action: PlanBlocked})

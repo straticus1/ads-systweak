@@ -15,7 +15,7 @@ var doctorCmd = &cobra.Command{
 	Short: "Report macOS version and system-tool capabilities",
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Printf("Runtime: %s/%s\n", runtime.GOOS, runtime.GOARCH)
-		if output, err := exec.Command("/usr/bin/sw_vers").Output(); err == nil {
+		if output, err := exec.CommandContext(cmd.Context(), "/usr/bin/sw_vers").Output(); err == nil {
 			facts := parseSWVers(string(output))
 			fmt.Printf("macOS: %s (build %s)\n", facts["ProductVersion"], facts["BuildVersion"])
 		}

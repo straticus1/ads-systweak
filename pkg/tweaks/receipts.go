@@ -34,6 +34,14 @@ func ReceiptOwners(id string) []Tweak {
 // ValidateCommandReceipt validates typed restore builders without executing them.
 func ValidateCommandReceipt(t Tweak, original string) error {
 	switch v := Unwrap(t).(type) {
+	case *managedCommand:
+		if v.legacyInverse() {
+			return ErrNotReversible
+		}
+		_, err := v.commands(original, true)
+		return err
+	case *switchTweak:
+		return v.validate(original)
 	case *RequiredTweak:
 		return ValidateCommandReceipt(v.Tweak, original)
 	case *ValueCommandTweak:

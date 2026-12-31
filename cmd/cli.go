@@ -2,9 +2,11 @@ package cmd
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"text/tabwriter"
 
@@ -24,6 +26,16 @@ const (
 )
 
 func init() {
+	for _, c := range []*cobra.Command{listCmd, statusCmd, planCmd, speedtestCmd, caffeinateCmd, doctorCmd} {
+		c.PreRun = func(cmd *cobra.Command, args []string) {
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			cmd.SetContext(ctx)
+			cmd.PostRun = func(*cobra.Command, []string) { stop() }
+		}
+	}
+	for _, c := range []*cobra.Command{listCmd, statusCmd, planCmd} {
+		c.Flags().Bool("json", false, "Emit JSON with observed state")
+	}
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(statusCmd)
 
@@ -60,23 +72,44 @@ func findTweak(id string) tweaks.Tweak {
 // CLI Direct Tweak Manip
 // ========================
 
-var listCmd = &cobra.Command{
-	Use:   "list",
-	Short: "List all available tweaks",
-	Run: func(cmd *cobra.Command, args []string) {
-		analytics.TrackAppLaunched("cli")
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-		platform, _ := tweaks.CurrentPlatform()
-		fmt.Fprintln(w, "ID\tCATEGORY\tNAME\tSTATUS\tMACOS")
-		fmt.Fprintln(w, "--\t--------\t----\t------")
-		for _, t := range tweaks.Registry {
-			probe := t.Probe()
-			status := string(probe.State)
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", t.ID(), t.Category(), t.Name(), status, tweaks.CompatibilityLabel(t, platform))
-		}
-		w.Flush()
-	},
+type observed struct {
+	ID     string            `json:"id"`
+	State  tweaks.ProbeState `json:"state"`
+	Action tweaks.PlanAction `json:"action,omitempty"`
+	Error  string            `json:"error,omitempty"`
 }
+
+func observation(t tweaks.Tweak, p tweaks.ProbeResult, action tweaks.PlanAction) observed {
+	o := observed{ID: t.ID(), State: p.State, Action: action}
+	if p.Err != nil {
+		o.Error = p.Err.Error()
+	}
+	return o
+}
+func wantsJSON(c *cobra.Command) bool { b, _ := c.Flags().GetBool("json"); return b }
+
+var listCmd = &cobra.Command{Use: "list", Args: cobra.NoArgs, Short: "List tweaks and observed states", RunE: func(cmd *cobra.Command, args []string) error {
+	analytics.TrackAppLaunched("cli")
+	w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
+	platform, _ := tweaks.CurrentPlatform()
+	fmt.Fprintln(w, "ID\tCATEGORY\tNAME\tSTATUS\tMACOS")
+	rows := []observed{}
+	for _, t := range tweaks.Registry {
+		p := tweaks.ProbeContext(cmd.Context(), t)
+		if err := cmd.Context().Err(); err != nil {
+			return err
+		}
+		if wantsJSON(cmd) {
+			rows = append(rows, observation(t, p, ""))
+			continue
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", t.ID(), t.Category(), t.Name(), p.State, tweaks.CompatibilityLabel(t, platform))
+	}
+	if wantsJSON(cmd) {
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(rows)
+	}
+	return w.Flush()
+}}
 
 var tweakApplyCmd = &cobra.Command{
 	Use:   "force-apply [id]",
@@ -118,55 +151,46 @@ var tweakRevertCmd = &cobra.Command{
 	},
 }
 
-var statusCmd = &cobra.Command{
-	Use:   "status [id]",
-	Short: "Check the true operational status of a specific tweak",
-	Args:  cobra.ExactArgs(1),
-	Run: func(cmd *cobra.Command, args []string) {
-		id := args[0]
-		t := findTweak(id)
-		if t == nil {
-			fmt.Printf("Tweak '%s' not found.\n", id)
-			os.Exit(1)
-		}
-		platform, _ := tweaks.CurrentPlatform()
-		fmt.Println(tweaks.CompatibilityLabel(t, platform))
-		fmt.Println(tweaks.MetadataFor(t).Notes)
-		probe := t.Probe()
-		if probe.State != tweaks.ProbeApplied && probe.State != tweaks.ProbeOff {
-			fmt.Printf("Status: %s\n", probe.State)
-			fmt.Printf("Error checking status: %v\n", probe.Err)
-			os.Exit(1)
-		}
-		if probe.Applied {
-			fmt.Println("Status: " + colorGreen + "Applied" + colorReset)
-		} else {
-			fmt.Println("Status: " + colorYellow + "Default/Off" + colorReset)
-		}
-	},
-}
-
-// ========================
-// State-Driven CLI
-// ========================
+var statusCmd = &cobra.Command{Use: "status ID", Short: "Inspect a tweak and its current state", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	t := findTweak(args[0])
+	if t == nil {
+		return fmt.Errorf("unknown tweak %q", args[0])
+	}
+	p := tweaks.ProbeContext(cmd.Context(), t)
+	if wantsJSON(cmd) {
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(observation(t, p, ""))
+	}
+	platform, _ := tweaks.CurrentPlatform()
+	m := tweaks.MetadataFor(t)
+	fmt.Fprintf(cmd.OutOrStdout(), "%s (%s risk)\n%s\n%s\n%s\n%s\nActivation: %s\nRollback: %s\nState: %s\n", t.Name(), t.RiskLevel(), t.Description(), m.Preference, tweaks.CompatibilityLabel(t, platform), m.Notes, m.Restart, m.Rollback, p.State)
+	if p.Err != nil {
+		return fmt.Errorf("%w. %s", p.Err, tweaks.Remediation(p.State))
+	}
+	return nil
+}}
 
 var planCmd = &cobra.Command{
 	Use:   "plan",
 	Short: "View staged changes based on desired config vs actual system state",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := state.LoadConfig()
 		if err != nil {
-			fmt.Printf("Failed to load configuration: %v\n", err)
-			return
+			return err
 		}
-		if len(cfg.DesiredState) == 0 {
-			fmt.Println("No desired state configured. Use GUI to stage changes or 'preset stage <name>'.")
-			return
+		plan, err := tweaks.BuildPlanContext(cmd.Context(), tweaks.Registry, cfg.DesiredState, nil)
+		if err != nil {
+			return err
 		}
-
+		if wantsJSON(cmd) {
+			rows := []observed{}
+			for _, item := range plan {
+				rows = append(rows, observation(item.Tweak, item.Probe, item.Action))
+			}
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(rows)
+		}
 		fmt.Println("Execution Plan:")
 		fmt.Println("----------------------------------------")
-		plan := tweaks.BuildPlan(tweaks.Registry, cfg.DesiredState)
+
 		for _, item := range plan {
 			action := colorGreen + "Apply" + colorReset
 			if item.Action == tweaks.PlanRevert {
@@ -186,25 +210,27 @@ var planCmd = &cobra.Command{
 			fmt.Printf("----------------------------------------\nTotal Pending/Blocked Changes: %d\n", len(plan))
 			fmt.Println("Run 'ads-systweak apply' to execute.")
 		}
+		return nil
 	},
 }
 
 var applyCmd = &cobra.Command{
 	Use:   "apply",
 	Short: "Apply all staged changes from the plan",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := state.LoadConfig()
 		if err != nil {
-			fmt.Printf("Failed to load configuration: %v\n", err)
-			return
+			return err
 		}
 
 		plan := tweaks.BuildPlan(tweaks.Registry, cfg.DesiredState)
+		failed := 0
 		reader := bufio.NewReader(os.Stdin)
 
 		for _, item := range plan {
 			tw := item.Tweak
 			if item.Action == tweaks.PlanBlocked {
+				failed++
 				fmt.Printf(colorRed+"BLOCKED [%s]: state is %s: %v"+colorReset+"\n", tw.Name(), item.Probe.State, item.Probe.Err)
 				continue
 			}
@@ -241,6 +267,7 @@ var applyCmd = &cobra.Command{
 			}
 
 			if applyErr != nil {
+				failed++
 				fmt.Printf(colorRed+"ERROR: %v"+colorReset+"\n", applyErr)
 			} else {
 				fmt.Println(colorGreen + "SUCCESS." + colorReset)
@@ -250,6 +277,10 @@ var applyCmd = &cobra.Command{
 		if len(plan) == 0 {
 			fmt.Println("No pending changes to apply.")
 		}
+		if failed > 0 {
+			return fmt.Errorf("%d changes failed or were blocked", failed)
+		}
+		return nil
 	},
 }
 
@@ -345,7 +376,7 @@ var speedtestCmd = &cobra.Command{
 	Short: "Run Apple's native networkQuality tool to test connection speed",
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Println("Starting native macOS networkQuality speedtest...")
-		c := exec.Command("networkQuality")
+		c := exec.CommandContext(cmd.Context(), "/usr/bin/networkQuality")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
@@ -361,7 +392,7 @@ var caffeinateCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Println("Caffeine mode activated. System and display will not sleep.")
 		fmt.Println("Press Ctrl+C to stop.")
-		c := exec.Command("caffeinate", "-dimsu")
+		c := exec.CommandContext(cmd.Context(), "/usr/bin/caffeinate", "-dimsu")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		_ = c.Run()

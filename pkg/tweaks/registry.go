@@ -59,16 +59,12 @@ func init() {
 	// Network
 	Register(NewDefaultsTweak("disable-captive", "Disable Captive Portal", "Prevents macOS from automatically detecting and launching the captive portal login (useful for spoofing).", CategoryNetwork, RiskMedium, "/Library/Preferences/SystemConfiguration/com.apple.captive.control", "Active", "bool", false, ""))
 
-	Register(NewCommandTweak(
+	Register(newSwitch(
 		"wifi-power",
 		"Keep Wi-Fi Enabled",
-		"Toggles the main Wi-Fi interface power status (On/Off).",
+		"Turns on Wi-Fi. Restoring a previously powered-off interface disconnects Wi-Fi.",
 		CategoryNetwork,
 		RiskLow,
-		`IFACE=$(networksetup -listallhardwareports | awk '/Wi-Fi/{getline; print $2}'); networksetup -getairportpower $IFACE | grep -q 'On' && echo "true" || echo "false"`,
-		`IFACE=$(networksetup -listallhardwareports | awk '/Wi-Fi/{getline; print $2}'); networksetup -setairportpower $IFACE on`,
-		`IFACE=$(networksetup -listallhardwareports | awk '/Wi-Fi/{getline; print $2}'); networksetup -setairportpower $IFACE off`,
-		false,
 	))
 
 	Register(NewActionTweak(
@@ -77,144 +73,102 @@ func init() {
 		"Clears the mDNSResponder and dscacheutil DNS cache. This is a one-shot action and cannot be reverted.",
 		CategoryNetwork,
 		RiskMedium,
-		`dscacheutil -flushcache && killall -HUP mDNSResponder`,
-		true,
+		"", false,
 	))
 
-	Register(NewValueCommandTweak(
+	Register(newManaged(
 		"cloudflare-dns",
 		"Use Cloudflare DNS (1.1.1.1)",
 		"Sets your Wi-Fi DNS servers to Cloudflare's fast resolvers (Requires Admin).",
 		CategoryNetwork,
 		RiskLow,
-		`networksetup -getdnsservers Wi-Fi 2>/dev/null | grep -q '1.1.1.1' && echo "true" || echo "false"`,
-		`networksetup -getdnsservers Wi-Fi`,
-		StaticCommandBuilder(`networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1`),
-		DNSRestoreBuilder("Wi-Fi"),
-		true,
 	))
 
-	Register(NewValueCommandTweak(
+	Register(newManaged(
 		"google-dns",
 		"Use Google DNS (8.8.8.8)",
 		"Sets your Wi-Fi DNS servers to Google's public resolvers (Requires Admin).",
 		CategoryNetwork,
 		RiskLow,
-		`networksetup -getdnsservers Wi-Fi 2>/dev/null | grep -q '8.8.8.8' && echo "true" || echo "false"`,
-		`networksetup -getdnsservers Wi-Fi`,
-		StaticCommandBuilder(`networksetup -setdnsservers Wi-Fi 8.8.8.8 8.8.4.4`),
-		DNSRestoreBuilder("Wi-Fi"),
-		true,
 	))
 
 	// Low Level & Kernel
-	Register(NewCommandTweak(
+	Register(newSwitch(
 		"mute-chime",
 		"Mute Startup Chime",
 		"Disables the classic Mac startup sound (requires Admin).",
 		CategoryLowLevel,
 		RiskMedium,
-		`nvram StartupMute 2>/dev/null | grep -q '%01' && echo "true" || echo "false"`,
-		`nvram StartupMute=%01`,
-		`nvram -d StartupMute`,
-		true,
 	))
 
-	Register(NewValueCommandTweak(
+	Register(newManaged(
 		"verbose-boot",
 		"Enable Verbose Boot",
 		"Shows verbose text on startup instead of the Apple logo (requires Admin).",
 		CategoryLowLevel,
 		RiskMedium,
-		`nvram boot-args 2>/dev/null | grep -q '\-v' && echo "true" || echo "false"`,
-		`nvram boot-args 2>/dev/null || true`,
-		BootArgumentApplyBuilder("-v"),
-		BootArgumentRestoreBuilder,
-		true,
 	))
 
-	Register(NewCommandTweak(
+	Register(newSwitch(
 		"firewall-stealth",
 		"Enable Firewall Stealth Mode",
 		"Drops ICMP ping requests and doesn't answer closed TCP/UDP ports (requires Admin).",
 		CategorySystem,
 		RiskMedium,
-		`/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode | grep -q 'enabled' && echo "true" || echo "false"`,
-		`/usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on`,
-		`/usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode off`,
-		true,
 	))
 
-	Register(NewCommandTweak(
+	Register(newManaged(
 		"disable-gatekeeper",
 		"Disable Gatekeeper",
 		"Allows applications from anywhere to run seamlessly. Use cautiously! (requires Admin).",
 		CategorySystem,
 		RiskHigh,
-		`spctl --status | grep -q 'disabled' && echo "true" || echo "false"`,
-		`spctl --master-disable`,
-		`spctl --master-enable`,
-		true,
 	))
 
-	Register(NewCommandTweak(
+	Register(newManaged(
 		"disable-spotlight",
 		"Disable Spotlight Indexing",
 		"Globally turns off all mdutil Spotlight file indexing everywhere (requires Admin).",
 		CategoryDisk,
 		RiskHigh,
-		`mdutil -s / | grep -q 'disabled' && echo "true" || echo "false"`,
-		`mdutil -i off -a`,
-		`mdutil -i on -a`,
-		true,
 	))
 
 	// Time Machine
 	Register(NewDefaultsTweak("tm-no-prompt", "Time Machine: Don't Prompt for New Disks", "Prevents Time Machine from asking to use newly connected drives for backups.", CategoryDisk, RiskLow, "com.apple.TimeMachine", "DoNotOfferNewDisksForBackup", "bool", true, ""))
-	Register(NewValueCommandTweak(
+	Register(newManaged(
 		"tm-no-throttle",
 		"Disable Background Disk I/O Throttling",
 		"Temporarily removes system-wide low-priority disk I/O throttling, including Time Machine. Can increase foreground contention and energy use; resets at reboot.",
 		CategoryDisk,
 		RiskMedium,
-		`sysctl debug.lowpri_throttle_enabled 2>/dev/null | grep -q '0' && echo "true" || echo "false"`,
-		`sysctl -n debug.lowpri_throttle_enabled`,
-		StaticCommandBuilder(`sysctl debug.lowpri_throttle_enabled=0`),
-		ScalarRestoreBuilder(`sysctl debug.lowpri_throttle_enabled=`),
-		true,
 	))
 
 	// Apps
-	Register(NewDefaultsTweak("safari-dev", "Safari: Enable Develop Menu", "Shows the web inspector and developer tools in Safari.", CategoryApps, RiskLow, "com.apple.Safari", "IncludeDevelopMenu", "bool", true, "Safari"))
-	Register(NewDefaultsTweak("safari-no-autoopen", "Safari: Disable Auto-Open", "Stops Safari from automatically opening downloaded 'safe' files.", CategoryApps, RiskLow, "com.apple.Safari", "AutoOpenSafeDownloads", "bool", false, "Safari"))
-	Register(NewDefaultsTweak("safari-show-full-url", "Safari: Show Full URL", "Displays the complete website address in the address bar.", CategoryApps, RiskLow, "com.apple.Safari", "ShowFullURLInSmartSearchField", "bool", true, "Safari"))
+	Register(NewDefaultsTweak("safari-dev", "Safari: Enable Develop Menu", "Shows the web inspector and developer tools in Safari.", CategoryApps, RiskLow, "com.apple.Safari", "IncludeDevelopMenu", "bool", true, ""))
+	Register(NewDefaultsTweak("safari-no-autoopen", "Safari: Disable Auto-Open", "Stops Safari from automatically opening downloaded 'safe' files.", CategoryApps, RiskLow, "com.apple.Safari", "AutoOpenSafeDownloads", "bool", false, ""))
+	Register(NewDefaultsTweak("safari-show-full-url", "Safari: Show Full URL", "Displays the complete website address in the address bar.", CategoryApps, RiskLow, "com.apple.Safari", "ShowFullURLInSmartSearchField", "bool", true, ""))
 	Register(Retire(NewDefaultsTweak("safari-no-autoplay", "Safari: Prevent Auto-Play Videos", "Stops videos from auto-playing on websites.", CategoryApps, RiskLow, "com.apple.Safari", "WebKitMediaPlaybackAllowsInline", "bool", false, "Safari"), "Retired: the old inline-playback key does not control autoplay. Use Safari Settings > Websites > Auto-Play."))
-	Register(NewDefaultsTweak("safari-backspace-back", "Safari: Backspace Goes Back", "Enables using Backspace key to navigate back in Safari.", CategoryApps, RiskLow, "com.apple.Safari", "com.apple.Safari.ContentPageGroupIdentifier.WebKit2BackspaceKeyNavigationEnabled", "bool", true, "Safari"))
-	Register(NewDefaultsTweak("textedit-plain", "TextEdit: Default to Plain Text", "Sets TextEdit to use plain text for new documents instead of Rich Text.", CategoryApps, RiskLow, "com.apple.TextEdit", "RichText", "int", 0, "TextEdit"))
-	Register(NewDefaultsTweak("chrome-no-swipe", "Chrome: Disable Swipe Navigation", "Prevents accidentally navigating back/forward using trackpad swipes in Chrome.", CategoryApps, RiskLow, "com.google.Chrome", "AppleEnableSwipeNavigateWithScrolls", "bool", false, "Google Chrome"))
-	Register(NewDefaultsTweak("messages-readreq", "Messages: Disable Read Receipts", "Globally disables sending read receipts in iMessage.", CategoryApps, RiskLow, "com.apple.iChat", "smcReadReceiptsEnabled", "bool", false, "Messages"))
-	Register(NewDefaultsTweak("mail-copy-plain", "Mail: Copy Addresses as Plain Text", "Copies email addresses without names when copying from Mail.", CategoryApps, RiskLow, "com.apple.mail", "AddressesIncludeNameOnPasteboard", "bool", false, "Mail"))
-	Register(NewDefaultsTweak("mail-disable-inline", "Mail: Disable Inline Attachments", "Always shows attachments at the end instead of inline.", CategoryApps, RiskLow, "com.apple.mail", "DisableInlineAttachmentViewing", "bool", true, "Mail"))
+	Register(NewDefaultsTweak("safari-backspace-back", "Safari: Backspace Goes Back", "Enables using Backspace key to navigate back in Safari.", CategoryApps, RiskLow, "com.apple.Safari", "com.apple.Safari.ContentPageGroupIdentifier.WebKit2BackspaceKeyNavigationEnabled", "bool", true, ""))
+	Register(NewDefaultsTweak("textedit-plain", "TextEdit: Default to Plain Text", "Sets TextEdit to use plain text for new documents instead of Rich Text.", CategoryApps, RiskLow, "com.apple.TextEdit", "RichText", "int", 0, ""))
+	Register(NewDefaultsTweak("chrome-no-swipe", "Chrome: Disable Swipe Navigation", "Prevents accidentally navigating back/forward using trackpad swipes in Chrome.", CategoryApps, RiskLow, "com.google.Chrome", "AppleEnableSwipeNavigateWithScrolls", "bool", false, ""))
+	Register(NewDefaultsTweak("messages-readreq", "Messages: Disable Read Receipts", "Globally disables sending read receipts in iMessage.", CategoryApps, RiskLow, "com.apple.iChat", "smcReadReceiptsEnabled", "bool", false, ""))
+	Register(NewDefaultsTweak("mail-copy-plain", "Mail: Copy Addresses as Plain Text", "Copies email addresses without names when copying from Mail.", CategoryApps, RiskLow, "com.apple.mail", "AddressesIncludeNameOnPasteboard", "bool", false, ""))
+	Register(NewDefaultsTweak("mail-disable-inline", "Mail: Disable Inline Attachments", "Always shows attachments at the end instead of inline.", CategoryApps, RiskLow, "com.apple.mail", "DisableInlineAttachmentViewing", "bool", true, ""))
 
 	Register(NewDefaultsTweak("am-main-window", "Activity Monitor: Show Main Window", "Always opens the main window when launching Activity Monitor.", CategoryApps, RiskLow, "com.apple.ActivityMonitor", "OpenMainWindow", "bool", true, ""))
 	Register(NewDefaultsTweak("am-sort-cpu", "Activity Monitor: Sort by CPU Usage", "Sorts Activity Monitor results by CPU usage by default.", CategoryApps, RiskLow, "com.apple.ActivityMonitor", "SortColumn", "string", "CPUUsage", ""))
 	Register(NewDefaultsTweak("am-sort-desc", "Activity Monitor: Sort Descending", "Sorts Activity Monitor lists in descending order.", CategoryApps, RiskLow, "com.apple.ActivityMonitor", "SortDirection", "int", 0, ""))
 	Register(NewDefaultsTweak("am-show-all-processes", "Activity Monitor: Show All Processes", "Shows all processes by default, not just current user.", CategoryApps, RiskLow, "com.apple.ActivityMonitor", "ShowCategory", "int", 100, ""))
 	Register(NewDefaultsTweak("am-update-fast", "Activity Monitor: Fast Update Frequency", "Updates Activity Monitor stats every 1 second (default is 5).", CategoryApps, RiskLow, "com.apple.ActivityMonitor", "UpdatePeriod", "int", 1, ""))
-	Register(NewDefaultsTweak("console-show-debug", "Console: Show Debug Messages", "Enables debug-level log messages in Console.app.", CategoryApps, RiskLow, "com.apple.Console", "ShowDebugMessages", "bool", true, "Console"))
+	Register(NewDefaultsTweak("console-show-debug", "Console: Show Debug Messages", "Enables debug-level log messages in Console.app.", CategoryApps, RiskLow, "com.apple.Console", "ShowDebugMessages", "bool", true, ""))
 
 	// Power Management
-	Register(NewValueCommandTweak(
+	Register(newManaged(
 		"low-power-mode",
 		"Power: Enable Low Power Mode",
 		"Asks macOS to reduce energy use across all power profiles, potentially reducing performance.",
 		CategorySystem,
 		RiskLow,
-		`pmset -g | grep -q 'lowpowermode.*1' && echo "true" || echo "false"`,
-		`pmset -g custom`,
-		StaticCommandBuilder(`pmset -a lowpowermode 1`),
-		PMSetRestoreBuilder("lowpowermode"),
-		true,
 	))
 
 	Register(Retire(NewDefaultsTweak("disable-sudden-motion", "Disable Sudden Motion Sensor", "Disables the sudden motion sensor (SSD don't need it, saves CPU).", CategorySystem, RiskLow, "com.apple.PowerManagement", "Sudden-Motion-Sensor", "bool", false, ""), "Retired: this preference does not configure the hardware motion sensor and has no demonstrated SSD performance benefit."))
@@ -232,7 +186,7 @@ func init() {
 		`defaults delete com.apple.dt.Xcode IDEBuildOperationMaxNumberOfConcurrentCompileTasks`,
 		false,
 	))
-	Register(NewDefaultsTweak("xcode-show-build-time", "Xcode: Show Build Time", "Displays build duration in the Xcode activity viewer.", CategoryApps, RiskLow, "com.apple.dt.Xcode", "ShowBuildOperationDuration", "bool", true, "Xcode"))
+	Register(NewDefaultsTweak("xcode-show-build-time", "Xcode: Show Build Time", "Displays build duration in the Xcode activity viewer.", CategoryApps, RiskLow, "com.apple.dt.Xcode", "ShowBuildOperationDuration", "bool", true, ""))
 
 	// Security & Privacy
 	Register(NewDefaultsTweak("quarantine-no-warning", "Disable Quarantine Warning", "Skips the 'Downloaded from Internet' warning (use cautiously!).", CategorySystem, RiskHigh, "com.apple.LaunchServices", "LSQuarantine", "bool", false, ""))
@@ -247,44 +201,29 @@ func init() {
 	))
 
 	// Hidden CLI Tools
-	Register(RequirePaths(NewValueCommandTweak(
+	Register(newLink(
 		"cli-lsregister",
 		"Symlink 'lsregister' CLI",
 		"Symlinks the Launch Services 'lsregister' utility to /usr/local/bin/lsregister (requires Admin).",
 		CategoryHiddenCLI,
 		RiskMedium,
-		`[ -L /usr/local/bin/lsregister ] && [ "$(readlink /usr/local/bin/lsregister)" = "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister" ] && echo "true" || echo "false"`,
-		`if [ -L /usr/local/bin/lsregister ]; then readlink /usr/local/bin/lsregister; elif [ -e /usr/local/bin/lsregister ]; then echo __NON_SYMLINK__; fi`,
-		SymlinkApplyBuilder("/usr/local/bin/lsregister", "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"),
-		SymlinkRestoreBuilder("/usr/local/bin/lsregister"),
-		true,
-	), "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"))
+		"/usr/local/bin/lsregister", "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"))
 
-	Register(RequirePaths(NewValueCommandTweak(
+	Register(newLink(
 		"cli-kickstart",
 		"Symlink 'kickstart' CLI",
 		"Symlinks the Apple Remote Desktop 'kickstart' utility to /usr/local/bin/kickstart (requires Admin).",
 		CategoryHiddenCLI,
 		RiskMedium,
-		`[ -L /usr/local/bin/kickstart ] && [ "$(readlink /usr/local/bin/kickstart)" = "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart" ] && echo "true" || echo "false"`,
-		`if [ -L /usr/local/bin/kickstart ]; then readlink /usr/local/bin/kickstart; elif [ -e /usr/local/bin/kickstart ]; then echo __NON_SYMLINK__; fi`,
-		SymlinkApplyBuilder("/usr/local/bin/kickstart", "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart"),
-		SymlinkRestoreBuilder("/usr/local/bin/kickstart"),
-		true,
-	), "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart"))
+		"/usr/local/bin/kickstart", "/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart"))
 
-	Register(RequirePaths(NewValueCommandTweak(
+	Register(newLink(
 		"cli-plistbuddy",
 		"Symlink 'PlistBuddy' CLI",
 		"Symlinks the hidden plutil companion 'PlistBuddy' to /usr/local/bin/PlistBuddy (requires Admin).",
 		CategoryHiddenCLI,
 		RiskMedium,
-		`[ -L /usr/local/bin/PlistBuddy ] && [ "$(readlink /usr/local/bin/PlistBuddy)" = "/usr/libexec/PlistBuddy" ] && echo "true" || echo "false"`,
-		`if [ -L /usr/local/bin/PlistBuddy ]; then readlink /usr/local/bin/PlistBuddy; elif [ -e /usr/local/bin/PlistBuddy ]; then echo __NON_SYMLINK__; fi`,
-		SymlinkApplyBuilder("/usr/local/bin/PlistBuddy", "/usr/libexec/PlistBuddy"),
-		SymlinkRestoreBuilder("/usr/local/bin/PlistBuddy"),
-		true,
-	), "/usr/libexec/PlistBuddy"))
+		"/usr/local/bin/PlistBuddy", "/usr/libexec/PlistBuddy"))
 
 	// Other
 	Register(NewDefaultsTweak("crash-reporter", "Disable Crash Reporter", "Disables the 'Application quit unexpectedly' dialog box.", CategoryOther, RiskLow, "com.apple.CrashReporter", "DialogType", "string", "none", ""))

@@ -113,7 +113,10 @@ document.addEventListener('DOMContentLoaded', () => {
     async function loadTweaks() {
         try {
             allTweaks = await loadJSON('/api/tweaks', 'tweaks-tab');
-            renderTweaks(allTweaks);
+            const categories = document.getElementById('filter-category');
+            categories.length = 1;
+            for (const name of [...new Set(allTweaks.map(t => t.category))].sort()) categories.add(new Option(name, name));
+            filterTweaks();
         } catch (e) {
             console.error(e);
             showToast('Failed to load tweaks');
@@ -135,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="tweak-desc">${h(t.description)}</div>
                 <label class="switch">
-                    <input type="checkbox" id="chk-${h(t.id)}" ${t.applied ? 'checked' : ''}>
+                    <input type="checkbox" aria-label="${h(t.name)}" id="chk-${h(t.id)}" ${t.applied ? 'checked' : ''}>
                     <span class="slider"></span>
                     <span class="status-lbl">${t.applied ? 'Enabled' : 'Disabled'}</span>
                 </label>
@@ -154,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const metadata = t.metadata || {};
             const explanation = document.createElement('p');
             explanation.textContent = `${metadata.notes || ''} Activation: ${metadata.restart || 'Unknown'}. Reviewed: ${metadata.reviewedOn || 'Not reviewed'}.`;
+            explanation.textContent += ' ' + [t.id, metadata.preference, metadata.rollback].filter(Boolean).join(' · ');
             details.appendChild(explanation);
             for (const evidence of metadata.versions || []) {
                 const row = document.createElement('p');
@@ -168,7 +172,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const problem = document.createElement('p');
                 problem.textContent = t.error || 'Current state could not be determined.';
                 problem.className = 'tweak-probe-error';
-                details.appendChild(problem);
+                problem.textContent += ' ' + (t.remediation || '');
+                compatible.after(problem);
             }
 
             
@@ -204,7 +209,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     Object.assign(t, observed);
                     checkbox.checked = t.applied;
                     lbl.textContent = ['applied','off'].includes(t.state) ? (t.applied ? 'Enabled' : 'Disabled') : t.state;
-                    showToast(`Tweak ${e.target.checked ? 'Applied' : 'Reverted'} successfully`);
+                    if (!['applied','off'].includes(t.state) || (action === 'apply' && !t.applied && !metadata.oneShot)) {
+                        const warning = document.createElement('p');
+                        warning.setAttribute('role', 'alert');
+                        warning.textContent = t.error || 'Could not verify the requested change. Refresh before retrying.';
+                        compatible.after(warning);
+                    } else {
+                        showToast(action === 'apply' ? 'Applied successfully' : 'Restored previous setting');
+                    }
                 } catch (err) {
                     showToast(`Failed: ${err.message}`);
                     e.target.checked = !e.target.checked; // undo UI
@@ -264,14 +276,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    tweakSearch.addEventListener('input', (e) => {
-        const q = e.target.value.toLowerCase();
-        const filtered = allTweaks.filter(t => 
-            t.name.toLowerCase().includes(q) || 
-            t.description.toLowerCase().includes(q)
-        );
-        renderTweaks(filtered);
-    });
+    function filterTweaks() {
+        const value = id => document.getElementById('filter-' + id).value.trim();
+        const filters = {query: tweakSearch.value.trim(), category: value('category'), risk: value('risk'),
+            support: value('support'), restart: value('restart'), tested: value('tested')};
+        const matches = allTweaks.filter(t => ADSView.matches(t, filters));
+        document.getElementById('filter-count').textContent = matches.length + ' matches';
+        renderTweaks(matches);
+    }
+    tweakSearch.addEventListener('input', filterTweaks);
+    document.getElementById('tweak-filters').addEventListener('input', filterTweaks);
 
     // --- DEFAULTS LOGIC ---
     let domainsList = [];

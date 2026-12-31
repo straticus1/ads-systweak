@@ -101,6 +101,9 @@ type TestEvidence struct {
 	Scope        string `json:"scope"`
 }
 type Metadata struct {
+	Preference    string            `json:"preference,omitempty"`
+	Rollback      string            `json:"rollback"`
+	OneShot       bool              `json:"oneShot,omitempty"`
 	MinVersion    string            `json:"minVersion,omitempty"`
 	BeforeVersion string            `json:"beforeVersion,omitempty"` // exclusive upper bound
 	Architectures []string          `json:"architectures"`

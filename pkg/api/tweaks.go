@@ -9,6 +9,9 @@ import (
 )
 
 type TweakInfo struct {
+	Remediation   string               `json:"remediation,omitempty"`
+	LastTested    string               `json:"lastTested"`
+	Available     bool                 `json:"available"`
 	ID            string               `json:"id"`
 	Name          string               `json:"name"`
 	Description   string               `json:"description"`
@@ -46,7 +49,8 @@ func writeTweakList(ctx context.Context, w http.ResponseWriter, registry []tweak
 			compatibility = "Unsupported: " + platformErr.Error()
 		}
 		list = append(list, TweakInfo{
-			Metadata:      tweaks.MetadataFor(tw),
+			Metadata:    tweaks.MetadataFor(tw),
+			Remediation: tweaks.Remediation(probe.State), LastTested: tweaks.MetadataFor(tw).LastTested(), Available: platformErr == nil && tweaks.MetadataFor(tw).Check(platform) == nil,
 			Compatibility: compatibility,
 			ID:            tw.ID(),
 			Name:          tw.Name(),

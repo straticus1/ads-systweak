@@ -200,7 +200,7 @@ func TestModernDefaultsTargetsAndProbe(t *testing.T) {
 			t.Fatalf("%s probe %#v", d.id, p)
 		}
 	}
-	if count != 14 {
+	if count != 17 {
 		t.Fatalf("new tweaks=%d", count)
 	}
 }

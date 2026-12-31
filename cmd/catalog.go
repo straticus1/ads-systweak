@@ -22,10 +22,16 @@ type catalogEntry struct {
 func newCatalogCommand() *cobra.Command {
 	var version, arch, availability string
 	var asJSON bool
+	var filter tweaks.Filter
 	c := &cobra.Command{Use: "catalog", Short: "Inspect per-macOS tweak metadata without probing or changing preferences", Args: cobra.NoArgs}
 	c.Flags().StringVar(&version, "os", "", "Preview a macOS version, e.g. 15.7.4 or 26.6.2")
 	c.Flags().StringVar(&arch, "arch", "", "Preview amd64 or arm64")
 	c.Flags().StringVar(&availability, "availability", "all", "Filter: all, available, unsupported (version/architecture rules only)")
+	c.Flags().StringVar(&filter.Search, "search", "", "Search ID, name, description or preference")
+	c.Flags().StringVar(&filter.Category, "category", "", "Category name")
+	c.Flags().StringVar(&filter.Risk, "risk", "", "Low, Medium or High")
+	c.Flags().StringVar(&filter.Restart, "restart", "", "Activation text contains (e.g. Dock)")
+	c.Flags().StringVar(&filter.Tested, "tested", "", "Latest tested macOS version prefix or none")
 	c.Flags().BoolVar(&asJSON, "json", false, "Output metadata and target platform as JSON")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if availability != "all" && availability != "available" && availability != "unsupported" {
@@ -50,6 +56,9 @@ func newCatalogCommand() *cobra.Command {
 		}
 		entries := make([]catalogEntry, 0, len(tweaks.Registry))
 		for _, tw := range tweaks.Registry {
+			if !filter.Matches(tw, p) {
+				continue
+			}
 			m := tweaks.MetadataFor(tw)
 			available := m.Check(p) == nil
 			if availability == "available" && !available || availability == "unsupported" && available {
@@ -67,9 +76,9 @@ func newCatalogCommand() *cobra.Command {
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Target: %s %s/%s. Availability is not UI verification.\n", p.OS, p.Version, p.Architecture)
 		w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-		fmt.Fprintln(w, "ID\tMACOS RANGE\tCOMPATIBILITY")
+		fmt.Fprintln(w, "ID\tNAME\tRISK\tMACOS RANGE\tCOMPATIBILITY")
 		for _, entry := range entries {
-			fmt.Fprintf(w, "%s\t%s\t%s\n", entry.ID, versionRange(entry.Metadata), entry.Compatibility)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", entry.ID, entry.Name, entry.Risk, versionRange(entry.Metadata), entry.Compatibility)
 		}
 		return w.Flush()
 	}

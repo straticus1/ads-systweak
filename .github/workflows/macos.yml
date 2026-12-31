@@ -42,3 +42,5 @@ jobs:
           go run . catalog --os 26.6.2 --arch arm64 --json > catalog.json
           python3 scripts/catalog-matrix.py < catalog.json > catalog-matrix.md
           diff -u docs/COMPATIBILITY-MATRIX.md catalog-matrix.md
+          python3 scripts/catalog-guide.py < catalog.json > catalog-guide.md
+          diff -u docs/TWEAKS.md catalog-guide.md

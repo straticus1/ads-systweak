@@ -38,8 +38,9 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 	tabs.Append(container.NewTabItem("Tweak Wizard", buildWizardTab(win, cfg)))
 
 	// Built-in Tweaks Tab (organized by category)
-	tweaksTab := buildTweaksTab(win, cfg, ordinaryTweaks)
+	tweaksTab := buildCategoryList(win, ordinaryTweaks, cfg, true)
 	tabs.Append(container.NewTabItem("Built-in Tweaks", tweaksTab))
+	tabs.SelectIndex(3)
 
 	// High-risk tweaks remain unnamed and hidden until this process-local gate is unlocked.
 	tabs.Append(container.NewTabItem("Danger Zone", buildDangerZoneTab(win, cfg, dangerState)))
@@ -53,31 +54,6 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 
 	// Pro Features Tab
 	tabs.Append(container.NewTabItem("Pro", container.NewVScroll(buildProFeaturesTab(win))))
-
-	search := widget.NewEntry()
-	search.SetPlaceHolder("Search tweaks...")
-
-	contentArea := container.NewStack(tabs)
-
-	search.OnChanged = func(s string) {
-		if s == "" {
-			contentArea.Objects = []fyne.CanvasObject{tabs}
-			contentArea.Refresh()
-			return
-		}
-
-		s = strings.ToLower(s)
-		var results []tweaks.Tweak
-		for _, t := range ordinaryTweaks {
-			if strings.Contains(strings.ToLower(t.Name()), s) || strings.Contains(strings.ToLower(t.Description()), s) {
-				results = append(results, t)
-			}
-		}
-
-		resView := container.NewVScroll(buildCategoryList(win, results, cfg))
-		contentArea.Objects = []fyne.CanvasObject{resView}
-		contentArea.Refresh()
-	}
 
 	var applyBtn *widget.Button
 	executePlan := func(plan []tweaks.PlanItem) {
@@ -212,36 +188,7 @@ func BuildLayout(win fyne.Window) fyne.CanvasObject {
 
 	bottomBar := container.NewHBox(layout.NewSpacer(), applyBtn)
 
-	return container.NewBorder(container.NewPadded(search), container.NewPadded(bottomBar), nil, nil, contentArea)
-}
-
-func buildTweaksTab(win fyne.Window, cfg *state.Config, registry []tweaks.Tweak) fyne.CanvasObject {
-	// Create sub-tabs for each category
-	categoryTabs := container.NewAppTabs()
-	categoryTabs.SetTabLocation(container.TabLocationTop)
-
-	categories := TweakCategories()
-
-	// Add "All" tab showing all tweaks
-	allView := container.NewVScroll(buildCategoryList(win, registry, cfg))
-	categoryTabs.Append(container.NewTabItem("All", allView))
-
-	// Add category tabs
-	for _, cat := range categories {
-		var catTweaks []tweaks.Tweak
-		for _, tweak := range registry {
-			if tweak.Category() == cat {
-				catTweaks = append(catTweaks, tweak)
-			}
-		}
-		if len(catTweaks) == 0 {
-			continue
-		}
-		vbox := container.NewVScroll(buildCategoryList(win, catTweaks, cfg))
-		categoryTabs.Append(container.NewTabItem(string(cat), vbox))
-	}
-
-	return categoryTabs
+	return container.NewBorder(nil, container.NewPadded(bottomBar), nil, nil, tabs)
 }
 
 func buildDangerZoneTab(win fyne.Window, cfg *state.Config, dangerState *DangerZoneState) fyne.CanvasObject {
@@ -250,7 +197,7 @@ func buildDangerZoneTab(win fyne.Window, cfg *state.Config, dangerState *DangerZ
 	showUnlocked := func() {
 		warning := widget.NewLabel("Danger Zone is unlocked for this app session. Every staged High-risk change still requires confirmation before execution.")
 		warning.Wrapping = fyne.TextWrapWord
-		list := buildCategoryList(win, tweaks.DangerousTweaks(tweaks.Registry), cfg)
+		list := buildCategoryList(win, tweaks.DangerousTweaks(tweaks.Registry), cfg, false)
 		content.Objects = []fyne.CanvasObject{container.NewVScroll(container.NewPadded(container.NewVBox(warning, widget.NewSeparator(), list)))}
 		content.Refresh()
 	}
@@ -512,12 +459,14 @@ func buildPresetsList(win fyne.Window, cfg *state.Config) fyne.CanvasObject {
 	return container.NewPadded(container.NewVBox(items...))
 }
 
-func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) fyne.CanvasObject {
+func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config, searchable bool) fyne.CanvasObject {
 	items := []fyne.CanvasObject{
 		container.NewPadded(widget.NewLabelWithStyle("Tweaks (Check to stage state)", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})),
 		widget.NewSeparator(),
 	}
 
+	slots := make(chan struct{}, 6)
+	rows := make(map[string]fyne.CanvasObject)
 	for _, t := range list {
 		tw := t
 		desired, exists := cfg.DesiredState[tw.ID()]
@@ -541,13 +490,15 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 		probeErrorLabel := widget.NewLabel("")
 		probeErrorLabel.Wrapping = fyne.TextWrapWord
 		go func() {
+			slots <- struct{}{}
 			probe := tw.Probe()
+			<-slots
 			fyne.Do(func() {
 				known := probe.State == tweaks.ProbeApplied || probe.State == tweaks.ProbeOff
 				if !known {
 					statusLabel.Text = "! " + string(probe.State)
 					if probe.Err != nil {
-						probeErrorLabel.SetText(probe.Err.Error())
+						probeErrorLabel.SetText(probe.Err.Error() + " " + tweaks.Remediation(probe.State))
 					}
 					statusLabel.Color = color.NRGBA{R: 180, G: 40, B: 40, A: 255}
 					statusLabel.Refresh()
@@ -577,8 +528,32 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 		}()
 
 		// Header with checkbox, badges, and status
+		var control fyne.CanvasObject = check
+		if tweaks.MetadataFor(tw).OneShot {
+			var run *widget.Button
+			run = widget.NewButton("Run once: "+tw.Name(), func() {
+				dialog.ShowConfirm(tw.Name(), tw.Description()+" This cannot be undone. Continue?", func(ok bool) {
+					if !ok {
+						return
+					}
+					run.Disable()
+					go func() {
+						err := tw.Apply()
+						fyne.Do(func() {
+							run.Enable()
+							if err != nil {
+								dialog.ShowError(err, win)
+								return
+							}
+							dialog.ShowInformation(tw.Name(), "Action completed.", win)
+						})
+					}()
+				}, win)
+			})
+			control = run
+		}
 		headerRow := container.NewHBox(
-			check,
+			control,
 			layout.NewSpacer(),
 			riskBadge,
 			statusLabel,
@@ -596,7 +571,7 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 		for _, version := range metadata.Versions {
 			evidence += fmt.Sprintf("\nmacOS %d: %s", version.Major, version.Status)
 		}
-		details := widget.NewLabel(metadata.Notes + evidence + "\nActivation: " + metadata.Restart + "\nReviewed: " + metadata.ReviewedOn + "\nSources: " + strings.Join(metadata.Sources, "\n"))
+		details := widget.NewLabel(tw.ID() + "\n" + metadata.Preference + "\nRollback: " + metadata.Rollback + "\n" + metadata.Notes + evidence + "\nActivation: " + metadata.Restart + "\nReviewed: " + metadata.ReviewedOn + "\nSources: " + strings.Join(metadata.Sources, "\n"))
 		details.Wrapping = fyne.TextWrapWord
 		compatibilityDetails := widget.NewAccordion(widget.NewAccordionItem("macOS compatibility details", details))
 		desc := widget.NewLabel(tw.Description())
@@ -610,10 +585,62 @@ func buildCategoryList(win fyne.Window, list []tweaks.Tweak, cfg *state.Config) 
 			compatibilityDetails,
 			probeErrorLabel,
 		)
-		items = append(items, row, widget.NewSeparator())
+		rows[tw.ID()] = container.NewVBox(row, widget.NewSeparator())
+		items = append(items, rows[tw.ID()])
 	}
 
-	return container.NewPadded(container.NewVBox(items...))
+	body := container.NewVBox(items...)
+	if !searchable {
+		return container.NewPadded(body)
+	}
+	scroll := container.NewVScroll(body)
+	platform, _ := tweaks.CurrentPlatform()
+	var f tweaks.Filter
+	count := widget.NewLabel("")
+	refresh := func() {
+		visible := append([]fyne.CanvasObject{}, items[:2]...)
+		for _, t := range list {
+			if f.Matches(t, platform) {
+				visible = append(visible, rows[t.ID()])
+			}
+		}
+		count.SetText(fmt.Sprintf("%d matches", len(visible)-2))
+		body.Objects = visible
+		body.Refresh()
+		scroll.ScrollToTop()
+	}
+	search := widget.NewEntry()
+	search.SetPlaceHolder("Search tweak names, IDs and preference keys")
+	search.OnChanged = func(q string) { f.Search = q; refresh() }
+	choice := func(title string, options []string, dest *string) *widget.Select {
+		c := widget.NewSelect(append([]string{"All"}, options...), func(v string) {
+			if v == "All" {
+				v = ""
+			}
+			*dest = v
+			refresh()
+		})
+		c.PlaceHolder = title
+		return c
+	}
+	categories := []string{}
+	for _, cat := range TweakCategories() {
+		for _, t := range list {
+			if t.Category() == cat {
+				categories = append(categories, string(cat))
+				break
+			}
+		}
+	}
+	tested := widget.NewEntry()
+	tested.SetPlaceHolder("Tested OS / none")
+	tested.OnChanged = func(v string) { f.Tested = strings.TrimSpace(v); refresh() }
+	restart := widget.NewEntry()
+	restart.SetPlaceHolder("Restart / app")
+	restart.OnChanged = func(v string) { f.Restart = v; refresh() }
+	filters := container.NewGridWithColumns(5, choice("Category", categories, &f.Category), choice("Risk", []string{"Low", "Medium"}, &f.Risk), choice("Support", []string{"available", "unsupported"}, &f.Availability), restart, tested)
+	refresh()
+	return container.NewBorder(container.NewVBox(container.NewBorder(nil, nil, nil, count, search), filters), nil, nil, nil, scroll)
 }
 
 func createRiskBadge(risk tweaks.RiskLevel) fyne.CanvasObject {

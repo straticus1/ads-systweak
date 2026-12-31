@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -67,6 +68,9 @@ func platformWarning(goos string) string {
 
 func Execute() {
 	audit.Enable()
+	if exe, err := os.Executable(); err == nil && len(os.Args) == 1 && strings.HasSuffix(exe, ".app/Contents/MacOS/ads-systweak") {
+		rootCmd.SetArgs([]string{"gui"})
+	}
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
